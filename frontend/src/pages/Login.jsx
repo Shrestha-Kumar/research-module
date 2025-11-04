@@ -413,11 +413,12 @@ export default function Login() {
           <div className="mt-6 text-center">
             <p className="text-gray-600">
               Don't have an account?{' '}
-              <Link to="/register" className="text-blue-600 hover:underline font-medium">
-                Register here
-              </Link>
+              <Link to="/register" className="text-blue-600 no-underline hover:no-underline font-medium">
+                  Register here
+                         </Link>
+
             </p>
-            <Link to="/" className="text-sm text-gray-500 hover:underline mt-2 inline-block">
+            <Link to="/" className="text-sm text-gray-500 no-underline hover:no-underline mt-2 inline-block">
               ← Back to home
             </Link>
           </div>
