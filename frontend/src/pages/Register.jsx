@@ -165,160 +165,229 @@ export default function Register() {
             </div>
 
             {/* Full Name */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Full Name <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  className={`input-field pl-10 ${errors.name ? 'border-red-500' : ''}`}
-                  placeholder="John Doe"
-                />
-              </div>
-              {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
-            </div>
+<div>
+  <label className="block text-sm font-medium text-gray-700 mb-2">
+    Full Name <span className="text-red-500">*</span>
+  </label>
 
-            {/* Email */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                IIT Mandi Email <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className={`input-field pl-10 ${errors.email ? 'border-red-500' : ''}`}
-                  placeholder="yourname@iitmandi.ac.in"
-                />
-              </div>
-              {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
-            </div>
+  <div className="relative">
+    {/* User Icon */}
+    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
 
-            {/* Department */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Department <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <select
-                  name="department"
-                  value={formData.department}
-                  onChange={handleChange}
-                  className={`input-field pl-10 ${errors.department ? 'border-red-500' : ''}`}
-                >
-                  <option value="">Select Department</option>
-                  {departments.map((dept) => (
-                    <option key={dept} value={dept}>{dept}</option>
-                  ))}
-                </select>
-              </div>
-              {errors.department && <p className="text-red-500 text-xs mt-1">{errors.department}</p>}
-            </div>
+    {/* Input Field */}
+    <input
+      type="text"
+      name="name"
+      value={formData.name}
+      onChange={handleChange}
+      placeholder="Full Name"
+      className={`w-full border border-gray-300 rounded-md py-2 pl-10 pr-3 text-gray-900 bg-white focus:outline-none focus:ring-2 
+        focus:ring-blue-500 focus:border-blue-500 ${
+        errors.name ? 'border-red-500' : ''
+      }`}
+    />
+  </div>
 
-            {/* Phone Number */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Phone Number (Optional)
-              </label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type="tel"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  className={`input-field pl-10 ${errors.phone ? 'border-red-500' : ''}`}
-                  placeholder="9876543210"
-                  maxLength="10"
-                />
-              </div>
-              {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
-            </div>
+  {errors.name && (
+    <p className="text-red-500 text-xs mt-1">{errors.name}</p>
+  )}
+</div>
+
+
+          {/* Email */}
+<div>
+  <label className="block text-sm font-medium text-gray-700 mb-2">
+    IIT Mandi Email <span className="text-red-500">*</span>
+  </label>
+
+  <div className="relative">
+    {/* Mail Icon */}
+    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+
+    {/* Email Input */}
+    <input
+      type="email"
+      name="email"
+      value={formData.email}
+      onChange={handleChange}
+      placeholder="Institute Id"
+      className={`w-full border border-gray-300 rounded-md py-2 pl-10 pr-3 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+        errors.email ? 'border-red-500' : ''
+      }`}
+    />
+  </div>
+
+  {/* Error Message */}
+  {errors.email && (
+    <p className="text-red-500 text-xs mt-1">{errors.email}</p>
+  )}
+</div>
+
+
+           {/* Department */}
+<div>
+  <label className="block text-sm font-medium text-gray-700 mb-2">
+    Department <span className="text-red-500">*</span>
+  </label>
+
+  <div className="relative">
+    {/* Building Icon */}
+    <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+
+    {/* Dropdown */}
+    <select
+      name="department"
+      value={formData.department}
+      onChange={handleChange}
+      className={`w-full border border-gray-300 rounded-md py-2 pl-10 pr-3 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none ${
+        errors.department ? 'border-red-500' : ''
+      }`}
+    >
+      <option value="">Select Department</option>
+      {departments.map((dept) => (
+        <option key={dept} value={dept}>
+          {dept}
+        </option>
+      ))}
+    </select>
+
+    {/* Optional custom dropdown arrow */}
+    <svg
+      className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+    </svg>
+  </div>
+
+  {/* Error Message */}
+  {errors.department && (
+    <p className="text-red-500 text-xs mt-1">{errors.department}</p>
+  )}
+</div>
+
 
             {/* Enrollment Number (Only for Scholars) */}
-            {formData.role === 'scholar' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Enrollment Number <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="text"
-                    name="enrollment_number"
-                    value={formData.enrollment_number}
-                    onChange={handleChange}
-                    className={`input-field pl-10 ${errors.enrollment_number ? 'border-red-500' : ''}`}
-                    placeholder="e.g., B21CS001"
-                  />
-                </div>
-                {errors.enrollment_number && <p className="text-red-500 text-xs mt-1">{errors.enrollment_number}</p>}
-              </div>
-            )}
+{formData.role === 'scholar' && (
+  <div>
+    <label className="block text-sm font-medium text-gray-700 mb-2">
+      Enrollment Number <span className="text-red-500">*</span>
+    </label>
 
-            {/* Password */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Password <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className={`input-field pl-10 pr-10 ${errors.password ? 'border-red-500' : ''}`}
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                </button>
-              </div>
-              {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
-              <p className="text-xs text-gray-500 mt-1">
-                Must contain at least 8 characters with uppercase, lowercase, and numbers
-              </p>
-            </div>
+    <div className="relative">
+      {/* Calendar Icon */}
+      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
 
-            {/* Confirm Password */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Confirm Password <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  name="confirmPassword"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  className={`input-field pl-10 pr-10 ${errors.confirmPassword ? 'border-red-500' : ''}`}
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                </button>
-              </div>
-              {errors.confirmPassword && <p className="text-red-500 text-xs mt-1">{errors.confirmPassword}</p>}
-            </div>
+      {/* Input Field */}
+      <input
+        type="text"
+        name="enrollment_number"
+        value={formData.enrollment_number}
+        onChange={handleChange}
+        placeholder="D21001"
+        className={`w-full border border-gray-300 rounded-md py-2 pl-10 pr-3 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+          errors.enrollment_number ? 'border-red-500' : ''
+        }`}
+      />
+    </div>
+
+    {/* Validation Error */}
+    {errors.enrollment_number && (
+      <p className="text-red-500 text-xs mt-1">{errors.enrollment_number}</p>
+    )}
+  </div>
+)}
+
+           {/* Password */}
+<div>
+  <label className="block text-sm font-medium text-gray-700 mb-2">
+    Password <span className="text-red-500">*</span>
+  </label>
+
+  <div className="relative">
+    {/* Lock Icon */}
+    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+
+    {/* Password Input */}
+    <input
+      type={showPassword ? 'text' : 'password'}
+      name="password"
+      value={formData.password}
+      onChange={handleChange}
+      placeholder="••••••••"
+      className={`w-full border border-gray-300 rounded-md py-2 pl-10 pr-10 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+        errors.password ? 'border-red-500' : ''
+      }`}
+    />
+
+    {/* Show / Hide Toggle */}
+    <button
+      type="button"
+      onClick={() => setShowPassword(!showPassword)}
+      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+    >
+      {showPassword ? (
+        <EyeOff className="w-5 h-5" />
+      ) : (
+        <Eye className="w-5 h-5" />
+      )}
+    </button>
+  </div>
+
+  {/* Error Message */}
+  {errors.password && (
+    <p className="text-red-500 text-xs mt-1">{errors.password}</p>
+  )}
+
+  {/* Password Hint */}
+  <p className="text-xs text-gray-500 mt-1">
+    Must contain at least 8 characters with uppercase, lowercase, and numbers
+  </p>
+</div>
+
+          {/* Confirm Password */}
+<div>
+  <label className="block text-sm font-medium text-gray-700 mb-2">
+    Confirm Password <span className="text-red-500">*</span>
+  </label>
+
+  <div className="relative">
+    {/* Lock Icon */}
+    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+
+    {/* Input Field */}
+    <input
+      type={showConfirmPassword ? 'text' : 'password'}
+      name="confirmPassword"
+      value={formData.confirmPassword}
+      onChange={handleChange}
+      placeholder="••••••••"
+      className={`w-full border border-gray-300 rounded-md py-2 pl-10 pr-10 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+        errors.confirmPassword ? 'border-red-500' : ''
+      }`} />
+
+    {/* Eye Icon Toggle */}
+    <button
+      type="button"
+      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+    >
+      {showConfirmPassword ? (
+        <EyeOff className="w-5 h-5" />
+      ) : (
+        <Eye className="w-5 h-5" />
+      )}
+    </button>
+  </div>
+
+  {/* Validation Error */}
+  {errors.confirmPassword && (
+    <p className="text-red-500 text-xs mt-1">{errors.confirmPassword}</p>
+  )}
+</div>
 
             {/* Terms & Conditions */}
             <div className="flex items-start gap-2 text-sm text-gray-600">
@@ -350,7 +419,7 @@ export default function Register() {
                 Login here
               </Link>
             </p>
-            <Link to="/" className="text-sm text-gray-500 hover:underline mt-2 inline-block">
+            <Link to="/" className="text-base text-blue-500 no-underline mt-2 inline-block">
               ← Back to home
             </Link>
           </div>
