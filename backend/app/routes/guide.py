@@ -315,7 +315,7 @@ def get_reviews():
         reports = db.session.query(ProgressReport).join(
             Scholar, ProgressReport.scholar_id == Scholar.id
         ).filter(Scholar.guide_id == guide.id).order_by(
-            ProgressReport.submitted_at.desc()
+            ProgressReport.submission_date.desc()
         ).all()
         
         reports_data = []
@@ -330,13 +330,13 @@ def get_reviews():
                     'name': user.full_name if user else 'Unknown',
                     'user': {'name': user.full_name} if user else None
                 } if scholar else None,
-                'title': report.title if hasattr(report, 'title') else 'Progress Report',
-                'description': report.description if hasattr(report, 'description') else None,
-                'file_path': report.report_file if hasattr(report, 'report_file') else None,
+                'title': 'Progress Report',  # No title field in model yet
+                'description': None,  # No description field in model yet
+                'file_path': report.report_file,
                 'status': report.status,
                 'feedback': report.feedback,
-                'submitted_at': report.submitted_at.isoformat() if report.submitted_at else None,
-                'reviewed_at': report.reviewed_at.isoformat() if hasattr(report, 'reviewed_at') and report.reviewed_at else None,
+                'submitted_at': report.submission_date.isoformat() if report.submission_date else None,
+                'reviewed_at': None,  # No reviewed_at field in model yet
                 'created_at': report.created_at.isoformat() if report.created_at else None
             })
         

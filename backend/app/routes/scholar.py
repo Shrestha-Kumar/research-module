@@ -104,19 +104,19 @@ def get_progress_reports():
         
         reports = ProgressReport.query.filter_by(
             scholar_id=scholar.id
-        ).order_by(ProgressReport.submitted_at.desc()).all()
+        ).order_by(ProgressReport.submission_date.desc()).all()
         
         reports_data = []
         for report in reports:
             report_dict = {
                 'id': report.id,
                 'scholar_id': report.scholar_id,
-                'title': getattr(report, 'title', 'Progress Report'),
-                'file_path': getattr(report, 'report_file', None),
-                'status': getattr(report, 'status', 'pending'),
-                'feedback': getattr(report, 'feedback', None),
-                'submitted_at': report.submitted_at.isoformat() if hasattr(report, 'submitted_at') and report.submitted_at else None,
-                'created_at': report.created_at.isoformat() if hasattr(report, 'created_at') and report.created_at else None
+                'title': 'Progress Report',  # No title field in model yet
+                'file_path': report.report_file,
+                'status': report.status,
+                'feedback': report.feedback,
+                'submitted_at': report.submission_date.isoformat() if report.submission_date else None,
+                'created_at': report.created_at.isoformat() if report.created_at else None
             }
             reports_data.append(report_dict)
         
@@ -156,7 +156,7 @@ def submit_progress_report():
             scholar_id=scholar.id,
             report_file=file_path,
             status='submitted',
-            submitted_at=datetime.utcnow()
+            submission_date=datetime.utcnow()
         )
         
         db.session.add(report)
@@ -167,7 +167,7 @@ def submit_progress_report():
             'report': {
                 'id': report.id,
                 'status': report.status,
-                'submitted_at': report.submitted_at.isoformat()
+                'submitted_at': report.submission_date.isoformat()
             }
         }), 201
         

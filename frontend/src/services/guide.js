@@ -40,4 +40,24 @@ export const guideService = {
       throw error;
     }
   },
+
+  getReviews: async () => {
+    try {
+      const response = await api.get('/guide/reviews');
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching reviews:', error);
+      throw error;
+    }
+  },
+
+  submitReview: async (reviewData) => {
+    try {
+      const response = await api.post('/guide/progress-review', reviewData);
+      return response.data;
+    } catch (error) {
+      console.error('Error submitting review:', error);
+      throw error;
+    }
+  },
 };

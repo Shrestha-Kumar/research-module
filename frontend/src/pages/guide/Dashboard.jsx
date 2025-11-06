@@ -575,21 +575,176 @@ function MeetingsList() {
     }
   };
 
-  function ReviewsList() {
+
+  const now = new Date();
+  const filteredMeetings = meetings.filter(meeting => {
+    const meetingDate = new Date(meeting.scheduled_date);
+    if (filter === 'upcoming') return meetingDate >= now;
+    if (filter === 'past') return meetingDate < now;
+    return true;
+  });
+
+  const sortedMeetings = [...filteredMeetings].sort((a, b) => 
+    new Date(b.scheduled_date) - new Date(a.scheduled_date)
+  );
+
+  if (loading) {
+    return (
+      <div className="text-center py-12">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+        <p className="text-gray-600">Loading meetings...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Scheduled Meetings</h2>
+        <div className="flex gap-3">
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} className="input-field">
+            <option value="all">All Meetings</option>
+            <option value="upcoming">Upcoming</option>
+            <option value="past">Past</option>
+          </select>
+          <button onClick={fetchMeetings} className="btn-secondary flex items-center gap-2">
+            <Clock className="w-4 h-4" />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {sortedMeetings.length === 0 ? (
+        <div className="card text-center py-12">
+          <Calendar className="w-16 h-16 mx-auto text-gray-300 mb-4" />
+          <p className="text-gray-500">No meetings scheduled yet</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {sortedMeetings.map((meeting) => {
+            const meetingDate = new Date(meeting.scheduled_date);
+            const isUpcoming = meetingDate >= now;
+            
+            return (
+              <div key={meeting.id} className={`card hover:shadow-lg transition-shadow ${!isUpcoming ? 'opacity-75' : ''}`}>
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                      isUpcoming ? 'bg-purple-100 text-purple-600' : 'bg-gray-100 text-gray-600'
+                    }`}>
+                      <Calendar className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-gray-900">{meeting.title || 'Meeting'}</h3>
+                      <p className="text-sm text-gray-500">
+                        {meeting.meeting_type === 'regular' ? 'Regular Meeting' : 'DC Meeting'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                    meeting.status === 'scheduled' ? 'bg-blue-100 text-blue-700' :
+                    meeting.status === 'completed' ? 'bg-green-100 text-green-700' :
+                    'bg-gray-100 text-gray-700'
+                  }`}>
+                    {meeting.status}
+                  </span>
+                </div>
+
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-center gap-2 text-gray-600">
+                    <Users className="w-4 h-4" />
+                    <span>{meeting.scholar?.user?.name || meeting.scholar?.name || 'Scholar'}</span>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-gray-600">
+                    <Clock className="w-4 h-4" />
+                    <span>
+                      {meetingDate.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+                      {' at '}
+                      {meetingDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+
+                  {meeting.location && (
+                    <div className="flex items-center gap-2 text-gray-600">
+                      <MapPin className="w-4 h-4" />
+                      <span>{meeting.location}</span>
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t">
+                    <div className="flex gap-2">
+                      <button className="btn-primary text-xs py-2 flex-1 flex items-center justify-center gap-1">
+                        <Eye className="w-4 h-4" />
+                        View Details
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReviewsList() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // all, pending, reviewed
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedReview, setSelectedReview] = useState(null);
+  const [reviewForm, setReviewForm] = useState({ feedback: '', status: 'reviewed' });
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     fetchReviews();
   }, []);
+
+  const downloadFile = async (filePath) => {
+    try {
+      const token = localStorage.getItem('token');
+      const fileUrl = `http://localhost:5000/api/auth/uploads/${filePath}`;
+
+      const response = await fetch(fileUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to download file');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filePath.split('/').pop();
+      document.body.appendChild(a);
+      a.click();
+
+      // Cleanup
+      setTimeout(() => {
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      }, 100);
+
+    } catch (error) {
+      console.error('Error downloading file:', error);
+      toast.error('Failed to download file');
+    }
+  };
 
   const fetchReviews = async () => {
     try {
       console.log('🔄 Fetching reviews...');
       const response = await guideService.getReviews();
       console.log('📝 Reviews response:', response);
-      
+
       // Handle different response formats
       let reviewsData = [];
       if (Array.isArray(response)) {
@@ -599,7 +754,7 @@ function MeetingsList() {
       } else if (response.data) {
         reviewsData = Array.isArray(response.data) ? response.data : response.data.reviews || [];
       }
-      
+
       console.log('✅ Setting reviews:', reviewsData);
       setReviews(reviewsData);
     } catch (error) {
@@ -617,9 +772,46 @@ function MeetingsList() {
     return true;
   });
 
-  const handleReview = (reviewId) => {
-    toast.success('Review functionality coming soon!');
-    // TODO: Open review modal/page
+  const handleReview = (review) => {
+    setSelectedReview(review);
+    setReviewForm({
+      feedback: review.feedback || '',
+      status: review.status === 'submitted' ? 'reviewed' : review.status
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setSelectedReview(null);
+    setReviewForm({ feedback: '', status: 'reviewed' });
+  };
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+
+    if (!reviewForm.feedback.trim()) {
+      toast.error('Please provide feedback');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await guideService.submitReview({
+        report_id: selectedReview.id,
+        feedback: reviewForm.feedback,
+        status: reviewForm.status
+      });
+
+      toast.success('Review submitted successfully!');
+      handleCloseModal();
+      fetchReviews(); // Refresh the list
+    } catch (error) {
+      console.error('Error submitting review:', error);
+      toast.error('Failed to submit review');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -731,8 +923,8 @@ function MeetingsList() {
 
                     <div className="flex gap-2">
                       {review.file_path && (
-                        <button 
-                          onClick={() => window.open(review.file_path, '_blank')}
+                        <button
+                          onClick={() => downloadFile(review.file_path)}
                           className="btn-secondary text-xs py-2 px-3 flex items-center gap-1"
                           title="Download"
                         >
@@ -740,8 +932,8 @@ function MeetingsList() {
                         </button>
                       )}
                       
-                      <button 
-                        onClick={() => handleReview(review.id)}
+                      <button
+                        onClick={() => handleReview(review)}
                         className={`text-xs py-2 px-4 flex items-center gap-1 ${
                           isPending ? 'btn-primary' : 'btn-secondary'
                         }`}
@@ -757,119 +949,111 @@ function MeetingsList() {
           })}
         </div>
       )}
-    </div>
-  );
-}
 
+      {/* Review Modal */}
+      {isModalOpen && selectedReview && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
+              <h3 className="text-xl font-bold text-gray-900">Review Progress Report</h3>
+              <button
+                onClick={handleCloseModal}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
 
-  const now = new Date();
-  const filteredMeetings = meetings.filter(meeting => {
-    const meetingDate = new Date(meeting.scheduled_date);
-    if (filter === 'upcoming') return meetingDate >= now;
-    if (filter === 'past') return meetingDate < now;
-    return true;
-  });
-
-  const sortedMeetings = [...filteredMeetings].sort((a, b) => 
-    new Date(b.scheduled_date) - new Date(a.scheduled_date)
-  );
-
-  if (loading) {
-    return (
-      <div className="text-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-        <p className="text-gray-600">Loading meetings...</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Scheduled Meetings</h2>
-        <div className="flex gap-3">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)} className="input-field">
-            <option value="all">All Meetings</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="past">Past</option>
-          </select>
-          <button onClick={fetchMeetings} className="btn-secondary flex items-center gap-2">
-            <Clock className="w-4 h-4" />
-            Refresh
-          </button>
-        </div>
-      </div>
-
-      {sortedMeetings.length === 0 ? (
-        <div className="card text-center py-12">
-          <Calendar className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-          <p className="text-gray-500">No meetings scheduled yet</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {sortedMeetings.map((meeting) => {
-            const meetingDate = new Date(meeting.scheduled_date);
-            const isUpcoming = meetingDate >= now;
-            
-            return (
-              <div key={meeting.id} className={`card hover:shadow-lg transition-shadow ${!isUpcoming ? 'opacity-75' : ''}`}>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                      isUpcoming ? 'bg-purple-100 text-purple-600' : 'bg-gray-100 text-gray-600'
-                    }`}>
-                      <Calendar className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-gray-900">{meeting.title || 'Meeting'}</h3>
-                      <p className="text-sm text-gray-500">
-                        {meeting.meeting_type === 'regular' ? 'Regular Meeting' : 'DC Meeting'}
-                      </p>
-                    </div>
-                  </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    meeting.status === 'scheduled' ? 'bg-blue-100 text-blue-700' :
-                    meeting.status === 'completed' ? 'bg-green-100 text-green-700' :
-                    'bg-gray-100 text-gray-700'
-                  }`}>
-                    {meeting.status}
-                  </span>
+            <div className="p-6 space-y-6">
+              {/* Report Details */}
+              <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Scholar</label>
+                  <p className="text-gray-900 font-medium">
+                    {selectedReview.scholar?.user?.name || selectedReview.scholar?.name || 'Scholar'}
+                  </p>
                 </div>
 
-                <div className="space-y-3 text-sm">
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Users className="w-4 h-4" />
-                    <span>{meeting.scholar?.user?.name || meeting.scholar?.name || 'Scholar'}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Clock className="w-4 h-4" />
-                    <span>
-                      {meetingDate.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-                      {' at '}
-                      {meetingDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-
-                  {meeting.location && (
-                    <div className="flex items-center gap-2 text-gray-600">
-                      <MapPin className="w-4 h-4" />
-                      <span>{meeting.location}</span>
-                    </div>
-                  )}
-
-                  <div className="pt-3 border-t">
-                    <div className="flex gap-2">
-                      <button className="btn-primary text-xs py-2 flex-1 flex items-center justify-center gap-1">
-                        <Eye className="w-4 h-4" />
-                        View Details
-                      </button>
-                    </div>
-                  </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Submitted Date</label>
+                  <p className="text-gray-900">
+                    {selectedReview.submitted_at
+                      ? new Date(selectedReview.submitted_at).toLocaleDateString('en-US', {
+                          weekday: 'long',
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })
+                      : 'N/A'}
+                  </p>
                 </div>
+
+                {selectedReview.file_path && (
+                  <div>
+                    <label className="text-sm font-medium text-gray-500">Report File</label>
+                    <button
+                      onClick={() => downloadFile(selectedReview.file_path)}
+                      className="flex items-center gap-2 text-purple-600 hover:text-purple-700 font-medium"
+                    >
+                      <Download className="w-4 h-4" />
+                      Download Report
+                    </button>
+                  </div>
+                )}
               </div>
-            );
-          })}
+
+              {/* Review Form */}
+              <form onSubmit={handleSubmitReview} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Review Status <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={reviewForm.status}
+                    onChange={(e) => setReviewForm({ ...reviewForm, status: e.target.value })}
+                    className="input-field"
+                    required
+                  >
+                    <option value="reviewed">Reviewed</option>
+                    <option value="approved">Approved</option>
+                    <option value="needs_revision">Needs Revision</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Feedback / Comments <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    value={reviewForm.feedback}
+                    onChange={(e) => setReviewForm({ ...reviewForm, feedback: e.target.value })}
+                    className="input-field min-h-[150px]"
+                    placeholder="Provide detailed feedback on the progress report..."
+                    required
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-4">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="btn-primary flex-1"
+                  >
+                    {submitting ? 'Submitting...' : 'Submit Review'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCloseModal}
+                    className="btn-secondary flex-1"
+                    disabled={submitting}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -994,7 +1178,7 @@ export default function GuideDashboard() {
             <Route path="/" element={<DashboardHome dashboardData={dashboardData} />} />
             <Route path="/scholars" element={<ScholarsList />} />
             <Route path="/schedule" element={<ScheduleMeeting />} />
-            <Route path="/reviews" element={<div>Reviews - Coming Soon</div>} />
+            <Route path="/reviews" element={<ReviewsList/>} />
             <Route path="/meetings" element={<MeetingsList />} />
           </Routes>
         </main>

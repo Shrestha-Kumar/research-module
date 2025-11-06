@@ -52,7 +52,7 @@ export default function Login() {
         guide: '/guide',
         dept_admin: '/admin',
         inst_admin: '/admin',
-        admin: '/admin',  // ✅ Added this!
+        admin: '/admin',  //  Added this!
       };
       
       console.log('🚀 Navigating to:', roleRoutes[data.user.role]);
