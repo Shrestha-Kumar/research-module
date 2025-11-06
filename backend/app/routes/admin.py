@@ -9,8 +9,17 @@ from app.models.committee import Committee
 from app.models.meeting import Meeting
 from app.models.exam import Exam
 from app.models.notification import Notification  # ✅ ADDED THIS IMPORT
+from app.models.progress_report import ProgressReport
+from app.models.thesis import ThesisSubmission
+from app.models.meeting import Meeting
+from app.models.committee import Committee
+from app.models.exam import Exam
+from app.models.leave import LeaveApplication
+from app.models.travel_grant import TravelGrant
+from app.models.document import StudentDocument
 from app.utils.auth import role_required
-from datetime import datetime
+from datetime import datetime, timedelta
+from sqlalchemy import func, extract
 
 bp = Blueprint('admin', __name__, url_prefix='/api/admin')
 
@@ -371,4 +380,1326 @@ def create_user():
         return register()
         
     except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Create Guide
+@bp.route('/guides', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def create_guide():
+    """Create a new guide with user account"""
+    try:
+        data = request.get_json()
+        
+        # Validate required fields
+        required_fields = ['full_name', 'email', 'password', 'department', 'specialization']
+        if not all(field in data for field in required_fields):
+            return jsonify({'error': 'Missing required fields'}), 400
+        
+        # Check if email already exists
+        if User.query.filter_by(email=data['email']).first():
+            return jsonify({'error': 'Email already exists'}), 400
+        
+        # Create User
+        user = User(
+            email=data['email'],
+            full_name=data['full_name'],
+            department=data['department'],
+            role='guide',
+            is_active=True
+        )
+        user.set_password(data['password'])
+        
+        db.session.add(user)
+        db.session.flush()  # Get user.id before creating guide
+        
+        # Create Guide profile
+        guide = Guide(
+            user_id=user.id,
+            specialization=data['specialization'],
+            max_scholars=data.get('max_scholars', 10),
+            designation=data.get('designation', 'Professor')
+        )
+        
+        db.session.add(guide)
+        db.session.commit()
+        
+        print(f"✅ Created new guide: {user.full_name} ({user.email})")
+        
+        return jsonify({
+            'message': 'Guide created successfully',
+            'guide': {
+                'id': guide.id,
+                'user_id': user.id,
+                'name': user.full_name,
+                'email': user.email,
+                'department': user.department,
+                'specialization': guide.specialization,
+                'max_scholars': guide.max_scholars,
+                'current_scholars': 0,
+                'status': 'active'
+            }
+        }), 201
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error creating guide: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Get guide details
+@bp.route('/guides/<int:guide_id>', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_guide_details(guide_id):
+    """Get detailed information about a specific guide"""
+    try:
+        guide = Guide.query.get(guide_id)
+        
+        if not guide:
+            return jsonify({'error': 'Guide not found'}), 404
+        
+        user = User.query.get(guide.user_id)
+        
+        # Get assigned scholars
+        scholars = db.session.query(User, Scholar).join(
+            Scholar, User.id == Scholar.user_id
+        ).filter(Scholar.guide_id == guide_id).all()
+        
+        scholars_data = [{
+            'id': scholar_obj.id,
+            'name': user_obj.full_name,
+            'email': user_obj.email,
+            'enrollment_number': scholar_obj.enrollment_number,
+            'status': scholar_obj.status
+        } for user_obj, scholar_obj in scholars]
+        
+        guide_details = {
+            'id': guide.id,
+            'user_id': user.id,
+            'name': user.full_name,
+            'email': user.email,
+            'department': user.department,
+            'specialization': guide.specialization,
+            'designation': guide.designation,
+            'max_scholars': guide.max_scholars,
+            'current_scholars': len(scholars_data),
+            'status': 'active' if user.is_active else 'inactive',
+            'created_at': user.created_at.isoformat() if user.created_at else None,
+            'scholars': scholars_data
+        }
+        
+        return jsonify(guide_details), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching guide details: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Get unassigned scholars
+@bp.route('/scholars/unassigned', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_unassigned_scholars():
+    """Get all scholars without an assigned guide"""
+    try:
+        # Get scholars where guide_id is NULL
+        scholars = db.session.query(User, Scholar).join(
+            Scholar, User.id == Scholar.user_id
+        ).filter(Scholar.guide_id == None).all()
+        
+        scholars_data = []
+        for user_obj, scholar_obj in scholars:
+            scholars_data.append({
+                'id': scholar_obj.id,
+                'user_id': user_obj.id,
+                'name': user_obj.full_name,
+                'email': user_obj.email,
+                'department': scholar_obj.department if hasattr(scholar_obj, 'department') else user_obj.department,
+                'enrollment_number': scholar_obj.enrollment_number,
+                'status': scholar_obj.status
+            })
+        
+        print(f"📚 Returning {len(scholars_data)} unassigned scholars")
+        return jsonify(scholars_data), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching unassigned scholars: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Assign scholar to guide
+@bp.route('/guides/<int:guide_id>/assign-scholar', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def assign_scholar_to_guide(guide_id):
+    """Assign a scholar to a specific guide"""
+    try:
+        data = request.get_json()
+        scholar_id = data.get('scholar_id')
+        
+        if not scholar_id:
+            return jsonify({'error': 'Scholar ID is required'}), 400
+        
+        guide = Guide.query.get(guide_id)
+        scholar = Scholar.query.get(scholar_id)
+        
+        if not guide:
+            return jsonify({'error': 'Guide not found'}), 404
+        
+        if not scholar:
+            return jsonify({'error': 'Scholar not found'}), 404
+        
+        # Check if guide has reached max scholars
+        current_scholars = Scholar.query.filter_by(guide_id=guide_id).count()
+        if current_scholars >= guide.max_scholars:
+            return jsonify({'error': f'Guide has reached maximum capacity ({guide.max_scholars} scholars)'}), 400
+        
+        # Assign the scholar
+        scholar.guide_id = guide_id
+        db.session.commit()
+        
+        print(f"✅ Assigned scholar {scholar.id} to guide {guide_id}")
+        
+        return jsonify({
+            'message': 'Scholar assigned successfully',
+            'scholar': scholar.to_dict()
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error assigning scholar: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Get all submissions (Progress Reports + Thesis)
+@bp.route('/submissions', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_all_submissions():
+    """Get all submissions from all scholars"""
+    try:
+        # Get query parameters for filtering
+        submission_type = request.args.get('type', 'all')
+        status_filter = request.args.get('status', 'all')
+        
+        submissions_data = []
+        
+        # Fetch Progress Reports
+        if submission_type in ['all', 'progress_report']:
+            progress_reports = db.session.query(ProgressReport, Scholar, User).join(
+                Scholar, ProgressReport.scholar_id == Scholar.id
+            ).join(
+                User, Scholar.user_id == User.id
+            ).order_by(ProgressReport.submission_date.desc()).all()
+            
+            for report, scholar, user in progress_reports:
+                # Apply status filter
+                if status_filter != 'all' and report.status != status_filter:
+                    continue
+                    
+                submissions_data.append({
+                    'id': report.id,
+                    'type': 'progress_report',
+                    'scholar_id': scholar.id,
+                    'scholar_name': user.full_name,
+                    'scholar_email': user.email,
+                    'enrollment_number': scholar.enrollment_number,
+                    'title': 'Progress Report',
+                    'description': None,
+                    'file_path': report.report_file,
+                    'status': report.status,
+                    'feedback': report.feedback,
+                    'submitted_at': report.submission_date.isoformat() if report.submission_date else None,
+                    'created_at': report.created_at.isoformat() if report.created_at else None
+                })
+        
+        # Fetch Thesis Submissions
+        if submission_type in ['all', 'thesis']:
+            thesis_submissions = db.session.query(ThesisSubmission, Scholar, User).join(
+                Scholar, ThesisSubmission.scholar_id == Scholar.id
+            ).join(
+                User, Scholar.user_id == User.id
+            ).order_by(ThesisSubmission.submitted_at.desc()).all()
+            
+            for thesis, scholar, user in thesis_submissions:
+                # Apply status filter
+                if status_filter != 'all' and thesis.status != status_filter:
+                    continue
+                    
+                submissions_data.append({
+                    'id': thesis.id,
+                    'type': 'thesis',
+                    'scholar_id': scholar.id,
+                    'scholar_name': user.full_name,
+                    'scholar_email': user.email,
+                    'enrollment_number': scholar.enrollment_number,
+                    'title': thesis.title,
+                    'description': thesis.abstract,
+                    'file_path': thesis.file_path,
+                    'status': thesis.status,
+                    'feedback': None,
+                    'submitted_at': thesis.submitted_at.isoformat() if thesis.submitted_at else None,
+                    'created_at': thesis.created_at.isoformat() if thesis.created_at else None
+                })
+        
+        # Sort by submission date
+        submissions_data.sort(key=lambda x: x['submitted_at'] or '', reverse=True)
+        
+        print(f"📋 Returning {len(submissions_data)} submissions")
+        return jsonify(submissions_data), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching submissions: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Get submission details
+@bp.route('/submissions/<submission_type>/<int:submission_id>', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_submission_details(submission_type, submission_id):
+    """Get detailed information about a specific submission"""
+    try:
+        if submission_type == 'progress_report':
+            submission = ProgressReport.query.get(submission_id)
+            if not submission:
+                return jsonify({'error': 'Progress report not found'}), 404
+                
+            scholar = Scholar.query.get(submission.scholar_id)
+            user = User.query.get(scholar.user_id) if scholar else None
+            
+            # Get guide info if assigned
+            guide_info = None
+            if scholar and scholar.guide_id:
+                guide = Guide.query.get(scholar.guide_id)
+                if guide:
+                    guide_user = User.query.get(guide.user_id)
+                    guide_info = {
+                        'id': guide.id,
+                        'name': guide_user.full_name if guide_user else 'Unknown',
+                        'email': guide_user.email if guide_user else None
+                    }
+            
+            details = {
+                'id': submission.id,
+                'type': 'progress_report',
+                'scholar': {
+                    'id': scholar.id,
+                    'name': user.full_name if user else 'Unknown',
+                    'email': user.email if user else None,
+                    'enrollment_number': scholar.enrollment_number,
+                    'department': user.department if user else None
+                },
+                'guide': guide_info,
+                'title': 'Progress Report',
+                'description': None,
+                'file_path': submission.report_file,
+                'status': submission.status,
+                'feedback': submission.feedback,
+                'submitted_at': submission.submission_date.isoformat() if submission.submission_date else None,
+                'created_at': submission.created_at.isoformat() if submission.created_at else None
+            }
+            
+        elif submission_type == 'thesis':
+            submission = ThesisSubmission.query.get(submission_id)
+            if not submission:
+                return jsonify({'error': 'Thesis not found'}), 404
+                
+            scholar = Scholar.query.get(submission.scholar_id)
+            user = User.query.get(scholar.user_id) if scholar else None
+            
+            # Get guide info if assigned
+            guide_info = None
+            if scholar and scholar.guide_id:
+                guide = Guide.query.get(scholar.guide_id)
+                if guide:
+                    guide_user = User.query.get(guide.user_id)
+                    guide_info = {
+                        'id': guide.id,
+                        'name': guide_user.full_name if guide_user else 'Unknown',
+                        'email': guide_user.email if guide_user else None
+                    }
+            
+            details = {
+                'id': submission.id,
+                'type': 'thesis',
+                'scholar': {
+                    'id': scholar.id,
+                    'name': user.full_name if user else 'Unknown',
+                    'email': user.email if user else None,
+                    'enrollment_number': scholar.enrollment_number,
+                    'department': user.department if user else None
+                },
+                'guide': guide_info,
+                'title': submission.title,
+                'description': submission.abstract,
+                'file_path': submission.file_path,
+                'status': submission.status,
+                'feedback': None,
+                'submitted_at': submission.submitted_at.isoformat() if submission.submitted_at else None,
+                'created_at': submission.created_at.isoformat() if submission.created_at else None
+            }
+        else:
+            return jsonify({'error': 'Invalid submission type'}), 400
+        
+        return jsonify(details), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching submission details: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Update submission status (Approve/Reject)
+@bp.route('/submissions/<submission_type>/<int:submission_id>/status', methods=['PUT', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def update_submission_status(submission_type, submission_id):
+    """Update submission status and add feedback"""
+    try:
+        data = request.get_json()
+        new_status = data.get('status')
+        feedback = data.get('feedback', '')
+        
+        if not new_status:
+            return jsonify({'error': 'Status is required'}), 400
+        
+        if new_status not in ['submitted', 'reviewed', 'approved', 'rejected']:
+            return jsonify({'error': 'Invalid status'}), 400
+        
+        if submission_type == 'progress_report':
+            submission = ProgressReport.query.get(submission_id)
+            if not submission:
+                return jsonify({'error': 'Progress report not found'}), 404
+            
+            submission.status = new_status
+            submission.feedback = feedback
+            
+        elif submission_type == 'thesis':
+            submission = ThesisSubmission.query.get(submission_id)
+            if not submission:
+                return jsonify({'error': 'Thesis not found'}), 404
+            
+            submission.status = new_status
+            # Note: Thesis model doesn't have feedback field, you may need to add it
+            
+        else:
+            return jsonify({'error': 'Invalid submission type'}), 400
+        
+        db.session.commit()
+        
+        print(f"✅ Updated {submission_type} {submission_id} status to {new_status}")
+        
+        return jsonify({
+            'message': 'Submission status updated successfully',
+            'status': new_status
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error updating submission status: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Get submission statistics
+@bp.route('/submissions/stats', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_submission_stats():
+    """Get statistics about all submissions"""
+    try:
+        # Count progress reports by status
+        total_progress_reports = ProgressReport.query.count()
+        pending_progress_reports = ProgressReport.query.filter_by(status='submitted').count()
+        approved_progress_reports = ProgressReport.query.filter_by(status='approved').count()
+        
+        # Count thesis submissions by status
+        total_thesis = ThesisSubmission.query.count()
+        pending_thesis = ThesisSubmission.query.filter_by(status='submitted').count()
+        approved_thesis = ThesisSubmission.query.filter_by(status='approved').count()
+        
+        stats = {
+            'total_submissions': total_progress_reports + total_thesis,
+            'pending_submissions': pending_progress_reports + pending_thesis,
+            'approved_submissions': approved_progress_reports + approved_thesis,
+            'progress_reports': {
+                'total': total_progress_reports,
+                'pending': pending_progress_reports,
+                'approved': approved_progress_reports
+            },
+            'thesis': {
+                'total': total_thesis,
+                'pending': pending_thesis,
+                'approved': approved_thesis
+            }
+        }
+        
+        return jsonify(stats), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching submission stats: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Get comprehensive analytics data
+@bp.route('/analytics', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_analytics():
+    """Get comprehensive analytics data for the dashboard"""
+    try:
+        # Basic counts
+        total_scholars = Scholar.query.count()
+        total_guides = Guide.query.count()
+        active_scholars = Scholar.query.filter_by(status='active').count()
+        
+        # Submissions
+        total_progress_reports = ProgressReport.query.count()
+        total_thesis = ThesisSubmission.query.count()
+        pending_progress_reports = ProgressReport.query.filter_by(status='submitted').count()
+        
+        # Meetings
+        total_meetings = Meeting.query.count()
+        upcoming_meetings = Meeting.query.filter(
+            Meeting.scheduled_date > datetime.utcnow(),
+            Meeting.status == 'scheduled'
+        ).count()
+        
+        # Committees
+        total_committees = Committee.query.count()
+        apc_committees = Committee.query.filter_by(committee_type='APC').count()
+        dc_committees = Committee.query.filter_by(committee_type='DC').count()
+        
+        # Exams
+        total_exams = Exam.query.count()
+        upcoming_exams = Exam.query.filter(
+            Exam.scheduled_date > datetime.utcnow(),
+            Exam.status == 'scheduled'
+        ).count()
+        
+        # Leave Applications
+        total_leaves = LeaveApplication.query.count()
+        pending_leaves = LeaveApplication.query.filter_by(status='pending').count()
+        approved_leaves = LeaveApplication.query.filter_by(status='approved').count()
+        
+        # Travel Grants
+        total_grants = TravelGrant.query.count()
+        pending_grants = TravelGrant.query.filter_by(status='pending').count()
+        
+        # Department Distribution
+        department_query = db.session.query(
+            User.department,
+            func.count(Scholar.id).label('count')
+        ).join(Scholar, User.id == Scholar.user_id).group_by(User.department).all()
+        
+        department_distribution = [
+            {'department': dept or 'Unknown', 'count': count}
+            for dept, count in department_query
+        ]
+        
+        # Monthly submission trends (last 12 months)
+        monthly_submissions = []
+        for i in range(11, -1, -1):
+            month_start = datetime.utcnow().replace(day=1) - timedelta(days=30*i)
+            month_end = (month_start + timedelta(days=32)).replace(day=1)
+            
+            count = ProgressReport.query.filter(
+                ProgressReport.submission_date >= month_start,
+                ProgressReport.submission_date < month_end
+            ).count()
+            
+            monthly_submissions.append({
+                'month': month_start.strftime('%b %Y'),
+                'count': count
+            })
+        
+        # Guide performance
+        guide_performance = db.session.query(
+            User.full_name,
+            Guide.id,
+            func.count(Scholar.id).label('scholar_count')
+        ).join(Guide, User.id == Guide.user_id).outerjoin(
+            Scholar, Guide.id == Scholar.guide_id
+        ).group_by(Guide.id, User.full_name).order_by(
+            func.count(Scholar.id).desc()
+        ).limit(10).all()
+        
+        top_guides = [
+            {
+                'name': name,
+                'guide_id': guide_id,
+                'scholar_count': count
+            }
+            for name, guide_id, count in guide_performance
+        ]
+        
+        # Enrollment trends (last 12 months)
+        enrollment_trends = []
+        for i in range(11, -1, -1):
+            month_start = datetime.utcnow().replace(day=1) - timedelta(days=30*i)
+            month_end = (month_start + timedelta(days=32)).replace(day=1)
+            
+            count = User.query.filter(
+                User.role == 'scholar',
+                User.created_at >= month_start,
+                User.created_at < month_end
+            ).count()
+            
+            enrollment_trends.append({
+                'month': month_start.strftime('%b %Y'),
+                'count': count
+            })
+        
+        # Status breakdown
+        submission_status = {
+            'submitted': ProgressReport.query.filter_by(status='submitted').count(),
+            'reviewed': ProgressReport.query.filter_by(status='reviewed').count(),
+            'approved': ProgressReport.query.filter_by(status='approved').count(),
+            'rejected': ProgressReport.query.filter_by(status='rejected').count()
+        }
+        
+        analytics_data = {
+            'overview': {
+                'total_scholars': total_scholars,
+                'total_guides': total_guides,
+                'active_scholars': active_scholars,
+                'inactive_scholars': total_scholars - active_scholars,
+                'total_submissions': total_progress_reports + total_thesis,
+                'pending_submissions': pending_progress_reports,
+                'total_meetings': total_meetings,
+                'upcoming_meetings': upcoming_meetings,
+                'total_committees': total_committees,
+                'total_exams': total_exams,
+                'upcoming_exams': upcoming_exams
+            },
+            'submissions': {
+                'progress_reports': total_progress_reports,
+                'thesis': total_thesis,
+                'pending_progress_reports': pending_progress_reports,
+                'status_breakdown': submission_status
+            },
+            'activities': {
+                'total_leaves': total_leaves,
+                'pending_leaves': pending_leaves,
+                'approved_leaves': approved_leaves,
+                'total_grants': total_grants,
+                'pending_grants': pending_grants
+            },
+            'committees': {
+                'total': total_committees,
+                'apc': apc_committees,
+                'dc': dc_committees
+            },
+            'charts': {
+                'department_distribution': department_distribution,
+                'monthly_submissions': monthly_submissions,
+                'enrollment_trends': enrollment_trends,
+                'top_guides': top_guides
+            }
+        }
+        
+        print(f"📊 Analytics data compiled successfully")
+        return jsonify(analytics_data), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching analytics: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Get recent activities
+@bp.route('/analytics/activities', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_recent_activities():
+    """Get recent system activities"""
+    try:
+        activities = []
+        
+        # Recent scholar registrations
+        recent_scholars = db.session.query(User, Scholar).join(
+            Scholar, User.id == Scholar.user_id
+        ).order_by(User.created_at.desc()).limit(5).all()
+        
+        for user, scholar in recent_scholars:
+            activities.append({
+                'type': 'registration',
+                'description': f'New scholar registered: {user.full_name}',
+                'timestamp': user.created_at.isoformat() if user.created_at else None,
+                'user_name': user.full_name
+            })
+        
+        # Recent submissions
+        recent_reports = db.session.query(ProgressReport, Scholar, User).join(
+            Scholar, ProgressReport.scholar_id == Scholar.id
+        ).join(User, Scholar.user_id == User.id).order_by(
+            ProgressReport.submission_date.desc()
+        ).limit(5).all()
+        
+        for report, scholar, user in recent_reports:
+            activities.append({
+                'type': 'submission',
+                'description': f'Progress report submitted by {user.full_name}',
+                'timestamp': report.submission_date.isoformat() if report.submission_date else None,
+                'user_name': user.full_name
+            })
+        
+        # Recent meetings
+        recent_meetings = db.session.query(Meeting, Scholar, User).join(
+            Scholar, Meeting.scholar_id == Scholar.id
+        ).join(User, Scholar.user_id == User.id).order_by(
+            Meeting.created_at.desc()
+        ).limit(5).all()
+        
+        for meeting, scholar, user in recent_meetings:
+            activities.append({
+                'type': 'meeting',
+                'description': f'Meeting scheduled for {user.full_name}',
+                'timestamp': meeting.created_at.isoformat() if meeting.created_at else None,
+                'user_name': user.full_name
+            })
+        
+        # Sort all activities by timestamp
+        activities.sort(key=lambda x: x['timestamp'] or '', reverse=True)
+        
+        return jsonify(activities[:20]), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching activities: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# ✅ NEW ROUTE - Export reports
+@bp.route('/analytics/export/<report_type>', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def export_report(report_type):
+    """Export analytics reports"""
+    try:
+        if report_type == 'scholars':
+            # Get all scholars with details
+            scholars = db.session.query(User, Scholar).join(
+                Scholar, User.id == Scholar.user_id
+            ).all()
+            
+            data = []
+            for user, scholar in scholars:
+                guide = None
+                if scholar.guide_id:
+                    guide_obj = Guide.query.get(scholar.guide_id)
+                    if guide_obj:
+                        guide_user = User.query.get(guide_obj.user_id)
+                        guide = guide_user.full_name if guide_user else None
+                
+                data.append({
+                    'name': user.full_name,
+                    'email': user.email,
+                    'enrollment_number': scholar.enrollment_number,
+                    'department': user.department,
+                    'guide': guide or 'Not Assigned',
+                    'status': scholar.status,
+                    'enrolled_date': scholar.enrollment_date.isoformat() if scholar.enrollment_date else None
+                })
+            
+            return jsonify({'report_type': 'scholars', 'data': data}), 200
+            
+        elif report_type == 'submissions':
+            # Get all submissions
+            reports = db.session.query(ProgressReport, Scholar, User).join(
+                Scholar, ProgressReport.scholar_id == Scholar.id
+            ).join(User, Scholar.user_id == User.id).all()
+            
+            data = []
+            for report, scholar, user in reports:
+                data.append({
+                    'scholar_name': user.full_name,
+                    'enrollment_number': scholar.enrollment_number,
+                    'submission_date': report.submission_date.isoformat() if report.submission_date else None,
+                    'status': report.status,
+                    'has_feedback': bool(report.feedback)
+                })
+            
+            return jsonify({'report_type': 'submissions', 'data': data}), 200
+            
+        elif report_type == 'guides':
+            # Get all guides with performance
+            guides = db.session.query(User, Guide).join(
+                Guide, User.id == Guide.user_id
+            ).all()
+            
+            data = []
+            for user, guide in guides:
+                scholar_count = Scholar.query.filter_by(guide_id=guide.id).count()
+                
+                data.append({
+                    'name': user.full_name,
+                    'email': user.email,
+                    'department': user.department,
+                    'specialization': guide.specialization,
+                    'current_scholars': scholar_count,
+                    'max_scholars': guide.max_scholars,
+                    'capacity_utilization': f"{(scholar_count/guide.max_scholars)*100:.1f}%" if guide.max_scholars > 0 else "0%"
+                })
+            
+            return jsonify({'report_type': 'guides', 'data': data}), 200
+            
+        else:
+            return jsonify({'error': 'Invalid report type'}), 400
+            
+    except Exception as e:
+        print(f"❌ Error exporting report: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    
+# ============================================
+# SETTINGS SECTION - NEW ENDPOINTS
+# ============================================
+
+@bp.route('/settings', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_settings():
+    """Get all system settings"""
+    try:
+        # Return system configuration (stored in database or config)
+        settings = {
+            'system': {
+                'system_name': 'IIT Mandi Research Portal',
+                'system_email': 'admin@iitmandi.ac.in',
+                'support_email': 'support@iitmandi.ac.in',
+                'timezone': 'Asia/Kolkata',
+                'maintenance_mode': False,
+                'maintenance_message': ''
+            },
+            'notifications': {
+                'email_enabled': True,
+                'sms_enabled': False,
+                'browser_notifications': True,
+                'notify_on_submission': True,
+                'notify_on_approval': True,
+                'notify_on_rejection': True
+            },
+            'backup': {
+                'auto_backup': True,
+                'backup_frequency': 'daily',
+                'last_backup': '2024-11-06T10:30:00',
+                'backup_location': '/backups/'
+            }
+        }
+        
+        return jsonify(settings), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching settings: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/settings', methods=['PUT', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def update_settings():
+    """Update system settings"""
+    try:
+        data = request.get_json()
+        current_user_id = get_jwt_identity()
+        
+        # Here you would update the settings in database
+        # For now, just return success
+        
+        print(f"✅ Settings updated by user {current_user_id}")
+        return jsonify({'message': 'Settings updated successfully'}), 200
+        
+    except Exception as e:
+        print(f"❌ Error updating settings: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+# @bp.route('/settings/users', methods=['GET', 'OPTIONS'])
+# @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+# @jwt_required()
+# @role_required(['admin'])
+# def get_all_users_for_settings():
+#     """Get all users for user management in settings"""
+#     try:
+#         users = User.query.all()
+        
+#         users_data = []
+#         for user in users:
+#             # Get role-specific info
+#             scholar = Scholar.query.filter_by(user_id=user.id).first()
+#             guide = Guide.query.filter_by(user_id=user.id).first()
+            
+#             users_data.append({
+#                 'id': user.id,
+#                 'full_name': user.full_name,
+#                 'email': user.email,
+#                 'role': user.role,
+#                 'department': user.department,
+#                 'is_active': user.is_active,
+#                 'created_at': user.created_at.isoformat() if user.created_at else None,
+#                 'last_login': user.last_login.isoformat() if user.last_login else None,
+#                 'enrollment_number': scholar.enrollment_number if scholar else None,
+#                 'specialization': guide.specialization if guide else None
+#             })
+        
+#         return jsonify(users_data), 200
+        
+#     except Exception as e:
+#         print(f"❌ Error fetching users: {str(e)}")
+#         return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/settings/users', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_all_users_for_settings():
+    """Get all users for user management in settings"""
+    try:
+        users = User.query.all()
+        
+        users_data = []
+        for user in users:
+            # Get role-specific info
+            scholar = Scholar.query.filter_by(user_id=user.id).first()
+            guide = Guide.query.filter_by(user_id=user.id).first()
+            
+            users_data.append({
+                'id': user.id,
+                'full_name': user.full_name,
+                'email': user.email,
+                'role': user.role,
+                'department': getattr(user, 'department', 'N/A'),
+                'is_active': getattr(user, 'is_active', True),
+                'created_at': user.created_at.isoformat() if hasattr(user, 'created_at') and user.created_at else None,
+                'last_login': None,  # Remove last_login since it doesn't exist in your model
+                'enrollment_number': scholar.enrollment_number if scholar else None,
+                'specialization': guide.specialization if guide else None
+            })
+        
+        print(f"✅ Successfully fetched {len(users_data)} users")
+        return jsonify(users_data), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching users: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/settings/notifications/send', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def send_bulk_notification():
+    """Send notification to all users or specific role"""
+    try:
+        data = request.get_json()
+        target_role = data.get('target_role')  # 'all', 'scholar', 'guide'
+        title = data.get('title')
+        message = data.get('message')
+        
+        if not title or not message:
+            return jsonify({'error': 'Title and message are required'}), 400
+        
+        # Get target users
+        if target_role == 'all':
+            users = User.query.filter_by(is_active=True).all()
+        else:
+            users = User.query.filter_by(role=target_role, is_active=True).all()
+        
+        # Create notifications
+        for user in users:
+            notification = Notification(
+                user_id=user.id,
+                title=title,
+                message=message,
+                notification_type='admin_announcement',
+                is_read=False
+            )
+            db.session.add(notification)
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': f'Notification sent to {len(users)} users',
+            'count': len(users)
+        }), 200
+        
+    except Exception as e:
+        print(f"❌ Error sending notification: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/settings/backup', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def create_backup():
+    """Create database backup"""
+    try:
+        # In production, this would trigger actual backup
+        # For now, just simulate
+        backup_time = datetime.now().isoformat()
+        
+        return jsonify({
+            'message': 'Backup created successfully',
+            'backup_time': backup_time,
+            'backup_file': f'backup_{datetime.now().strftime("%Y%m%d_%H%M%S")}.sql'
+        }), 200
+        
+    except Exception as e:
+        print(f"❌ Error creating backup: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/settings/activity-logs', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_activity_logs():
+    """Get recent admin activity logs"""
+    try:
+        # Get recent scholar registrations
+        recent_scholars = db.session.query(User, Scholar).join(
+            Scholar, User.id == Scholar.user_id
+        ).order_by(User.created_at.desc()).limit(20).all()
+        
+        logs = []
+        for user, scholar in recent_scholars:
+            logs.append({
+                'id': user.id,
+                'user_name': user.full_name,
+                'action': 'Scholar Registration',
+                'description': f'{user.full_name} registered as scholar',
+                'timestamp': user.created_at.isoformat() if user.created_at else None,
+                'role': 'scholar'
+            })
+        
+        # Get recent guide additions
+        recent_guides = db.session.query(User, Guide).join(
+            Guide, User.id == Guide.user_id
+        ).order_by(User.created_at.desc()).limit(10).all()
+        
+        for user, guide in recent_guides:
+            logs.append({
+                'id': user.id,
+                'user_name': user.full_name,
+                'action': 'Guide Registration',
+                'description': f'{user.full_name} added as guide',
+                'timestamp': user.created_at.isoformat() if user.created_at else None,
+                'role': 'guide'
+            })
+        
+        # Sort by timestamp
+        logs.sort(key=lambda x: x['timestamp'] or '', reverse=True)
+        
+        return jsonify(logs[:30]), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching activity logs: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    
+# ============================================
+# SCHOLARS MANAGEMENT - NEW ENDPOINTS
+# ============================================
+
+@bp.route('/scholars/<int:scholar_id>', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_scholar_details(scholar_id):
+    """Get detailed information about a specific scholar"""
+    try:
+        scholar = Scholar.query.get(scholar_id)
+        if not scholar:
+            return jsonify({'error': 'Scholar not found'}), 404
+        
+        user = User.query.get(scholar.user_id)
+        guide = None
+        guide_name = 'Not Assigned'
+        
+        if scholar.guide_id:
+            guide_obj = Guide.query.get(scholar.guide_id)
+            if guide_obj:
+                guide_user = User.query.get(guide_obj.user_id)
+                guide_name = guide_user.full_name if guide_user else 'Unknown'
+                guide = {
+                    'id': guide_obj.id,
+                    'name': guide_name,
+                    'email': guide_user.email if guide_user else None,
+                    'department': guide_user.department if guide_user else None,
+                    'specialization': guide_obj.specialization
+                }
+        
+        # Get scholar's submissions and progress
+        progress_reports = ProgressReport.query.filter_by(scholar_id=scholar_id).count()
+        approved_reports = ProgressReport.query.filter_by(scholar_id=scholar_id, status='approved').count()
+        
+        # Calculate progress (you can customize this formula)
+        progress_percentage = (approved_reports / 6 * 100) if progress_reports > 0 else 0
+        
+        # Get recent submissions
+        recent_submissions = db.session.query(ProgressReport).filter_by(
+            scholar_id=scholar_id
+        ).order_by(ProgressReport.submission_date.desc()).limit(5).all()
+        
+        submissions_data = [{
+            'id': sub.id,
+            'title': sub.title,
+            'submission_date': sub.submission_date.isoformat() if sub.submission_date else None,
+            'status': sub.status,
+            'feedback': sub.feedback
+        } for sub in recent_submissions]
+        
+        scholar_details = {
+            'id': scholar.id,
+            'user_id': user.id,
+            'full_name': user.full_name,
+            'email': user.email,
+            'department': user.department,
+            'enrollment_number': scholar.enrollment_number,
+            'enrollment_date': scholar.enrollment_date.isoformat() if scholar.enrollment_date else None,
+            'status': scholar.status,
+            'phone': scholar.phone,
+            'address': scholar.address,
+            'guide': guide,
+            'guide_name': guide_name,
+            'progress_percentage': min(progress_percentage, 100),
+            'total_submissions': progress_reports,
+            'approved_submissions': approved_reports,
+            'recent_submissions': submissions_data,
+            'created_at': user.created_at.isoformat() if user.created_at else None
+        }
+        
+        return jsonify(scholar_details), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching scholar details: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/scholars/<int:scholar_id>', methods=['PUT', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def update_scholar(scholar_id):
+    """Update scholar information"""
+    try:
+        scholar = Scholar.query.get(scholar_id)
+        if not scholar:
+            return jsonify({'error': 'Scholar not found'}), 404
+        
+        data = request.get_json()
+        user = User.query.get(scholar.user_id)
+        
+        # Update user fields
+        if 'full_name' in data:
+            user.full_name = data['full_name']
+        if 'email' in data:
+            user.email = data['email']
+        if 'department' in data:
+            user.department = data['department']
+        
+        # Update scholar fields
+        if 'enrollment_number' in data:
+            scholar.enrollment_number = data['enrollment_number']
+        if 'phone' in data:
+            scholar.phone = data['phone']
+        if 'address' in data:
+            scholar.address = data['address']
+        if 'status' in data:
+            scholar.status = data['status']
+        
+        db.session.commit()
+        
+        return jsonify({'message': 'Scholar updated successfully'}), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error updating scholar: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/scholars/<int:scholar_id>', methods=['DELETE', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def delete_scholar(scholar_id):
+    """Deactivate a scholar"""
+    try:
+        scholar = Scholar.query.get(scholar_id)
+        if not scholar:
+            return jsonify({'error': 'Scholar not found'}), 404
+        
+        user = User.query.get(scholar.user_id)
+        
+        # Deactivate instead of delete
+        user.is_active = False
+        scholar.status = 'inactive'
+        
+        db.session.commit()
+        
+        return jsonify({'message': 'Scholar deactivated successfully'}), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error deleting scholar: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/scholars/create', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def create_scholar():
+    """Create a new scholar"""
+    try:
+        data = request.get_json()
+        
+        # Validate required fields
+        required_fields = ['full_name', 'email', 'password', 'department', 'enrollment_number', 'enrollment_date']
+        for field in required_fields:
+            if field not in data or not data[field]:
+                return jsonify({'error': f'{field} is required'}), 400
+        
+        # Check if user already exists
+        existing_user = User.query.filter_by(email=data['email']).first()
+        if existing_user:
+            return jsonify({'error': 'User with this email already exists'}), 400
+        
+        # Check if enrollment number already exists
+        existing_scholar = Scholar.query.filter_by(enrollment_number=data['enrollment_number']).first()
+        if existing_scholar:
+            return jsonify({'error': 'Enrollment number already exists'}), 400
+        
+        # Create user
+        new_user = User(
+            email=data['email'],
+            full_name=data['full_name'],
+            department=data['department'],
+            role='scholar',
+            is_active=True
+        )
+        new_user.set_password(data['password'])
+        db.session.add(new_user)
+        db.session.flush()  # Get the user ID
+        
+        # Create scholar
+        from datetime import datetime
+        enrollment_date = datetime.fromisoformat(data['enrollment_date'].replace('Z', '+00:00')).date()
+        
+        new_scholar = Scholar(
+            user_id=new_user.id,
+            enrollment_number=data['enrollment_number'],
+            enrollment_date=enrollment_date,
+            phone=data.get('phone', ''),
+            address=data.get('address', ''),
+            status='active'
+        )
+        db.session.add(new_scholar)
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Scholar created successfully',
+            'scholar_id': new_scholar.id
+        }), 201
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error creating scholar: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/scholars/<int:scholar_id>/assign-guide', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def assign_guide_to_scholar(scholar_id):
+    """Assign or change guide for a scholar"""
+    try:
+        scholar = Scholar.query.get(scholar_id)
+        if not scholar:
+            return jsonify({'error': 'Scholar not found'}), 404
+        
+        data = request.get_json()
+        guide_id = data.get('guide_id')
+        
+        if not guide_id:
+            return jsonify({'error': 'Guide ID is required'}), 400
+        
+        guide = Guide.query.get(guide_id)
+        if not guide:
+            return jsonify({'error': 'Guide not found'}), 404
+        
+        # Check if guide has capacity
+        current_scholars = Scholar.query.filter_by(guide_id=guide_id).count()
+        if current_scholars >= guide.max_scholars:
+            return jsonify({'error': 'Guide has reached maximum scholar capacity'}), 400
+        
+        scholar.guide_id = guide_id
+        db.session.commit()
+        
+        return jsonify({'message': 'Guide assigned successfully'}), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error assigning guide: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/scholars/export', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def export_scholars():
+    """Export scholars data"""
+    try:
+        scholars = db.session.query(User, Scholar).join(
+            Scholar, User.id == Scholar.user_id
+        ).all()
+        
+        data = []
+        for user, scholar in scholars:
+            guide_name = 'Not Assigned'
+            if scholar.guide_id:
+                guide_obj = Guide.query.get(scholar.guide_id)
+                if guide_obj:
+                    guide_user = User.query.get(guide_obj.user_id)
+                    guide_name = guide_user.full_name if guide_user else 'Unknown'
+            
+            data.append({
+                'full_name': user.full_name,
+                'email': user.email,
+                'enrollment_number': scholar.enrollment_number,
+                'department': user.department,
+                'guide': guide_name,
+                'status': scholar.status,
+                'phone': scholar.phone or 'N/A',
+                'enrollment_date': scholar.enrollment_date.isoformat() if scholar.enrollment_date else None
+            })
+        
+        return jsonify({'scholars': data}), 200
+        
+    except Exception as e:
+        print(f"❌ Error exporting scholars: {str(e)}")
         return jsonify({'error': str(e)}), 500
