@@ -7,7 +7,7 @@ import {
   GraduationCap, Users, FileText, Calendar, Bell, LogOut,
   Menu, X, TrendingUp, Clock, CheckCircle, AlertCircle,
   MessageSquare, Eye, Download, Mail, Phone, BarChart3,
-  Filter, Search, Plus, Edit, ChevronRight, Award, MapPin, XCircle, Trash2
+  Filter, Search, Plus, Edit, ChevronRight, Award, MapPin, XCircle, Trash2, Briefcase
 } from 'lucide-react';
 
 // Dashboard Home Component
@@ -33,161 +33,100 @@ function DashboardHome({ dashboardData }) {
             </p>
           </div>
           <div className="text-right">
-            <div className="text-3xl font-bold">{stats.total_scholars}</div>
-            <div className="text-sm opacity-90">Scholars Under Guidance</div>
+            <p className="text-sm opacity-90">Research Portal</p>
+            <p className="text-lg font-semibold">IIT Mandi</p>
           </div>
         </div>
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="card bg-blue-50 border-l-4 border-blue-600">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-600">Active Scholars</p>
-              <p className="text-2xl font-bold text-blue-600">{stats.total_scholars}</p>
+              <p className="text-sm text-gray-600">Total Scholars</p>
+              <p className="text-3xl font-bold text-gray-900 mt-2">{stats?.total_scholars || 0}</p>
             </div>
-            <Users className="w-10 h-10 text-blue-600 opacity-20" />
+            <div className="p-3 bg-blue-50 rounded-lg">
+              <Users className="w-8 h-8 text-blue-600" />
+            </div>
           </div>
         </div>
 
-        <div className="card bg-yellow-50 border-l-4 border-yellow-600">
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-600">Pending Reviews</p>
-              <p className="text-2xl font-bold text-yellow-600">{stats.pending_reports}</p>
+              <p className="text-3xl font-bold text-gray-900 mt-2">{stats?.pending_reviews || 0}</p>
             </div>
-            <Clock className="w-10 h-10 text-yellow-600 opacity-20" />
+            <div className="p-3 bg-orange-50 rounded-lg">
+              <FileText className="w-8 h-8 text-orange-600" />
+            </div>
           </div>
         </div>
 
-        <div className="card bg-green-50 border-l-4 border-green-600">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Completed Reviews</p>
-              <p className="text-2xl font-bold text-green-600">{stats.completed_reviews || 0}</p>
-            </div>
-            <CheckCircle className="w-10 h-10 text-green-600 opacity-20" />
-          </div>
-        </div>
-
-        <div className="card bg-purple-50 border-l-4 border-purple-600">
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-600">Upcoming Meetings</p>
-              <p className="text-2xl font-bold text-purple-600">{stats.upcoming_meetings}</p>
+              <p className="text-3xl font-bold text-gray-900 mt-2">{stats?.upcoming_meetings || 0}</p>
             </div>
-            <Calendar className="w-10 h-10 text-purple-600 opacity-20" />
+            <div className="p-3 bg-green-50 rounded-lg">
+              <Calendar className="w-8 h-8 text-green-600" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Completed This Month</p>
+              <p className="text-3xl font-bold text-gray-900 mt-2">{stats?.completed_this_month || 0}</p>
+            </div>
+            <div className="p-3 bg-purple-50 rounded-lg">
+              <CheckCircle className="w-8 h-8 text-purple-600" />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Scholars Overview */}
-      <div className="card">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold flex items-center gap-2">
-            <Users className="w-6 h-6 text-purple-600" />
-            My Scholars
-          </h3>
-          <Link to="/guide/scholars" className="text-purple-600 hover:text-purple-700 font-medium flex items-center gap-1">
-            View All <ChevronRight className="w-4 h-4" />
-          </Link>
+      {/* Recent Scholars */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+        <div className="p-6 border-b">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-gray-900">My Scholars</h3>
+            <Link to="/guide/scholars" className="text-purple-600 hover:text-purple-700 text-sm font-medium">
+              View All →
+            </Link>
+          </div>
         </div>
-
-        {scholars.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {scholars.slice(0, 6).map((scholar) => (
-              <div key={scholar.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 font-bold">
-                      {(scholar.user?.name || scholar.name || 'S').charAt(0)}
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-gray-900">{scholar.user?.name || scholar.name || 'Scholar'}</h4>
-                      <p className="text-xs text-gray-500">{scholar.enrollment_number}</p>
-                    </div>
+        <div className="divide-y">
+          {scholars.slice(0, 5).map((scholar) => (
+            <div key={scholar.id} className="p-6 hover:bg-gray-50 transition-colors">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-400 to-indigo-600 rounded-full flex items-center justify-center text-white font-semibold">
+                    {scholar.user?.name?.charAt(0) || 'S'}
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">{scholar.user?.name || 'Scholar'}</p>
+                    <p className="text-sm text-gray-600">{scholar.enrollment_number || 'N/A'}</p>
                   </div>
                 </div>
-
-                <div className="space-y-2 text-sm">
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Mail className="w-4 h-4" />
-                    <span className="text-xs truncate">{scholar.user?.email || scholar.email || 'N/A'}</span>
-                  </div>
-                  
-                  <div className="mt-3">
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-gray-600">Progress</span>
-                      <span className="font-medium">{scholar.progress || 45}%</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div
-                        className="bg-purple-600 h-2 rounded-full"
-                        style={{ width: `${scholar.progress || 45}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 mt-3">
-                    <button className="btn-secondary text-xs py-1 px-3 flex items-center gap-1">
-                      <Eye className="w-3 h-3" />
-                      View
-                    </button>
-                    <button className="btn-secondary text-xs py-1 px-3 flex items-center gap-1">
-                      <MessageSquare className="w-3 h-3" />
-                      Message
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-12 text-gray-500">
-            <Users className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-            <p>No scholars assigned yet</p>
-          </div>
-        )}
-      </div>
-
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Pending Reviews */}
-        <div className="card">
-          <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-yellow-600" />
-            Pending Reviews
-          </h3>
-          {stats.pending_reports > 0 ? (
-            <div className="space-y-3">
-              <div className="p-3 bg-yellow-50 rounded-lg border border-yellow-200">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <p className="font-medium text-gray-900">Q3 Progress Report</p>
-                    <p className="text-sm text-gray-600 mt-1">Rajesh Kumar • Submitted 2 days ago</p>
-                  </div>
-                  <button className="btn-primary text-xs">Review</button>
+                <div className="text-right">
+                  <p className="text-sm font-medium text-gray-900">
+                    Year {scholar.current_year || 1}
+                  </p>
+                  <p className="text-sm text-gray-600">{scholar.research_area || 'N/A'}</p>
                 </div>
               </div>
             </div>
-          ) : (
-            <p className="text-gray-500 text-center py-4">No pending reviews</p>
+          ))}
+          {scholars.length === 0 && (
+            <div className="p-6 text-center text-gray-500">
+              No scholars assigned yet
+            </div>
           )}
-        </div>
-
-        {/* Upcoming Meetings */}
-        <div className="card">
-          <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-purple-600" />
-            Upcoming Meetings
-          </h3>
-          <div className="space-y-3">
-            <div className="p-3 bg-purple-50 rounded-lg border border-purple-200">
-              <p className="font-medium text-gray-900">Progress Discussion</p>
-              <p className="text-sm text-gray-600 mt-1">Tomorrow, 2:00 PM • Online</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -199,7 +138,8 @@ function ScholarsList() {
   const [scholars, setScholars] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
+  const [selectedScholar, setSelectedScholar] = useState(null);
+  const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
     fetchScholars();
@@ -208,141 +148,171 @@ function ScholarsList() {
   const fetchScholars = async () => {
     try {
       const response = await guideService.getScholars();
-      let scholarsData = [];
-      if (Array.isArray(response)) {
-        scholarsData = response;
-      } else if (response.scholars && Array.isArray(response.scholars)) {
-        scholarsData = response.scholars;
-      } else if (response.data) {
-        scholarsData = Array.isArray(response.data) ? response.data : response.data.scholars || [];
-      }
-      setScholars(scholarsData);
+      setScholars(response.scholars || []);
     } catch (error) {
-      console.error('Error fetching scholars:', error);
       toast.error('Failed to load scholars');
-      setScholars([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredScholars = scholars.filter(scholar => {
-    const scholarName = scholar?.user?.name || scholar?.name || '';
-    const enrollmentNum = scholar?.enrollment_number || '';
-    const matchesSearch = scholarName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         enrollmentNum.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter = filterStatus === 'all' || scholar?.status === filterStatus;
-    return matchesSearch && matchesFilter;
-  });
+  const filteredScholars = scholars.filter(scholar =>
+    scholar.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    scholar.enrollment_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    scholar.research_area?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const viewScholarDetails = (scholar) => {
+    setSelectedScholar(scholar);
+    setShowModal(true);
+  };
 
   if (loading) {
-    return (
-      <div className="text-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-        <p className="text-gray-600">Loading scholars...</p>
-      </div>
-    );
+    return <div className="flex justify-center items-center h-64">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+    </div>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">My Scholars</h2>
-        <div className="flex gap-3">
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">My Scholars</h2>
+          <p className="text-gray-600 mt-1">Manage and track your research scholars</p>
+        </div>
+        <div className="flex items-center gap-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
             <input
               type="text"
               placeholder="Search scholars..."
+              className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="input-field pl-10 w-64"
             />
           </div>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="input-field"
-          >
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
         </div>
       </div>
 
-      {scholars.length === 0 ? (
-        <div className="card text-center py-12">
-          <Users className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-          <p className="text-gray-500">No scholars assigned to you yet</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredScholars.map((scholar) => (
-            <div key={scholar.id} className="card hover:shadow-lg transition-shadow">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-xl">
-                    {(scholar.user?.name || scholar.name || 'S').charAt(0)}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-gray-900">{scholar.user?.name || scholar.name || 'Scholar'}</h3>
-                    <p className="text-sm text-gray-500">{scholar.enrollment_number}</p>
-                  </div>
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {filteredScholars.map((scholar) => (
+          <div key={scholar.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow">
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-gradient-to-br from-purple-400 to-indigo-600 rounded-full flex items-center justify-center text-white font-semibold text-lg">
+                  {scholar.user?.name?.charAt(0) || 'S'}
                 </div>
-                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                  scholar.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
-                }`}>
-                  {scholar.status}
-                </span>
-              </div>
-
-              <div className="space-y-3 text-sm">
-                <div className="flex items-center gap-2 text-gray-600">
-                  <Mail className="w-4 h-4" />
-                  <span className="truncate">{scholar.user?.email || scholar.email || 'N/A'}</span>
-                </div>
-                
-                {scholar.phone && (
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Phone className="w-4 h-4" />
-                    <span>{scholar.phone}</span>
-                  </div>
-                )}
-
-                <div className="pt-3 border-t">
-                  <div className="flex justify-between text-xs mb-2">
-                    <span className="text-gray-600">Research Progress</span>
-                    <span className="font-medium">{scholar.progress || 45}%</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className="bg-gradient-to-r from-purple-500 to-indigo-600 h-2 rounded-full"
-                      style={{ width: `${scholar.progress || 45}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-3">
-                  <button className="btn-primary text-xs py-2 flex-1 flex items-center justify-center gap-1">
-                    <Eye className="w-4 h-4" />
-                    View Details
-                  </button>
-                  <button className="btn-secondary text-xs py-2 flex-1 flex items-center justify-center gap-1">
-                    <MessageSquare className="w-4 h-4" />
-                    Message
-                  </button>
+                <div>
+                  <h3 className="font-semibold text-gray-900">{scholar.user?.name || 'Scholar'}</h3>
+                  <p className="text-sm text-gray-600">{scholar.enrollment_number || 'N/A'}</p>
                 </div>
               </div>
             </div>
-          ))}
+
+            <div className="space-y-2 mb-4">
+              <div className="flex items-center gap-2 text-sm">
+                <Mail className="w-4 h-4 text-gray-400" />
+                <span className="text-gray-600">{scholar.user?.email || 'N/A'}</span>
+              </div>
+              {scholar.user?.phone && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Phone className="w-4 h-4 text-gray-400" />
+                  <span className="text-gray-600">{scholar.user.phone}</span>
+                </div>
+              )}
+              <div className="flex items-center gap-2 text-sm">
+                <GraduationCap className="w-4 h-4 text-gray-400" />
+                <span className="text-gray-600">Year {scholar.current_year || 1}</span>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t">
+              <p className="text-sm text-gray-600 mb-2">Research Area:</p>
+              <p className="text-sm font-medium text-gray-900">{scholar.research_area || 'Not specified'}</p>
+            </div>
+
+            <button
+              onClick={() => viewScholarDetails(scholar)}
+              className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-2 bg-purple-50 text-purple-600 rounded-lg hover:bg-purple-100 transition-colors"
+            >
+              <Eye className="w-4 h-4" />
+              View Details
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {filteredScholars.length === 0 && (
+        <div className="text-center py-12">
+          <Users className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No scholars found</h3>
+          <p className="text-gray-600">
+            {searchTerm ? 'Try adjusting your search criteria' : 'No scholars assigned yet'}
+          </p>
         </div>
       )}
 
-      {filteredScholars.length === 0 && scholars.length > 0 && (
-        <div className="card text-center py-12">
-          <Users className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-          <p className="text-gray-500">No scholars found matching your search</p>
+      {/* Scholar Details Modal */}
+      {showModal && selectedScholar && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b flex justify-between items-center sticky top-0 bg-white">
+              <h3 className="text-xl font-bold text-gray-900">Scholar Details</h3>
+              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              <div className="flex items-center gap-4">
+                <div className="w-20 h-20 bg-gradient-to-br from-purple-400 to-indigo-600 rounded-full flex items-center justify-center text-white font-semibold text-2xl">
+                  {selectedScholar.user?.name?.charAt(0) || 'S'}
+                </div>
+                <div>
+                  <h4 className="text-2xl font-bold text-gray-900">{selectedScholar.user?.name || 'Scholar'}</h4>
+                  <p className="text-gray-600">{selectedScholar.enrollment_number || 'N/A'}</p>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                  <p className="text-gray-900">{selectedScholar.user?.email || 'N/A'}</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Phone</label>
+                  <p className="text-gray-900">{selectedScholar.user?.phone || 'N/A'}</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Current Year</label>
+                  <p className="text-gray-900">Year {selectedScholar.current_year || 1}</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Department</label>
+                  <p className="text-gray-900">{selectedScholar.department || 'N/A'}</p>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Research Area</label>
+                  <p className="text-gray-900">{selectedScholar.research_area || 'Not specified'}</p>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Date of Joining</label>
+                  <p className="text-gray-900">
+                    {selectedScholar.date_of_joining ? new Date(selectedScholar.date_of_joining).toLocaleDateString() : 'N/A'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 border-t bg-gray-50">
+              <button
+                onClick={() => setShowModal(false)}
+                className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -355,15 +325,12 @@ function ScheduleMeeting() {
   const [formData, setFormData] = useState({
     scholar_id: '',
     title: '',
-    agenda: '',
-    scheduled_date: '',
+    description: '',
     scheduled_time: '',
-    location: '',
-    meeting_type: 'regular',
+    duration: '60',
+    meeting_link: ''
   });
   const [loading, setLoading] = useState(false);
-  const [loadingScholars, setLoadingScholars] = useState(true);
-  const navigate = useNavigate();
 
   useEffect(() => {
     fetchScholars();
@@ -372,48 +339,27 @@ function ScheduleMeeting() {
   const fetchScholars = async () => {
     try {
       const response = await guideService.getScholars();
-      const scholarsData = Array.isArray(response) ? response : 
-                          response.scholars || response.data || [];
-      setScholars(scholarsData);
+      setScholars(response.scholars || []);
     } catch (error) {
       toast.error('Failed to load scholars');
-      setScholars([]);
-    } finally {
-      setLoadingScholars(false);
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (!formData.scholar_id) {
-      toast.error('Please select a scholar');
-      return;
-    }
-
     setLoading(true);
 
     try {
-      const meetingData = {
-        scholar_id: parseInt(formData.scholar_id),
-        meeting_type: formData.meeting_type,
-        title: formData.title,
-        scheduled_date: `${formData.scheduled_date}T${formData.scheduled_time}:00`,
-        location: formData.location || '',
-      };
-      
-      await guideService.scheduleMeeting(meetingData);
+      await guideService.scheduleMeeting(formData);
       toast.success('Meeting scheduled successfully!');
-      
       setFormData({
-        scholar_id: '', title: '', agenda: '', scheduled_date: '',
-        scheduled_time: '', location: '', meeting_type: 'regular'
+        scholar_id: '',
+        title: '',
+        description: '',
+        scheduled_time: '',
+        duration: '60',
+        meeting_link: ''
       });
-      
-      setTimeout(() => {
-        navigate('/guide/meetings');
-      }, 1000);
-      
     } catch (error) {
       toast.error(error.response?.data?.error || 'Failed to schedule meeting');
     } finally {
@@ -422,114 +368,131 @@ function ScheduleMeeting() {
   };
 
   return (
-    <div className="max-w-3xl">
-      <h2 className="text-2xl font-bold mb-6">Schedule Meeting</h2>
-      
-      <div className="card">
+    <div className="max-w-3xl mx-auto">
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="mb-6">
+          <h2 className="text-2xl font-bold text-gray-900">Schedule Meeting</h2>
+          <p className="text-gray-600 mt-1">Schedule a meeting with your scholar</p>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Select Scholar <span className="text-red-500">*</span>
-            </label>
-            {loadingScholars ? (
-              <p className="text-gray-500">Loading scholars...</p>
-            ) : scholars.length === 0 ? (
-              <p className="text-yellow-600">No scholars assigned to you yet</p>
-            ) : (
-              <select
-                value={formData.scholar_id}
-                onChange={(e) => setFormData({...formData, scholar_id: e.target.value})}
-                className="input-field"
-                required
-              >
-                <option value="">Choose a scholar</option>
-                {scholars.map((scholar) => (
-                  <option key={scholar.id} value={scholar.id}>
-                    {scholar.user?.name || scholar.name} - {scholar.enrollment_number}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Meeting Type <span className="text-red-500">*</span>
+              Select Scholar *
             </label>
             <select
-              value={formData.meeting_type}
-              onChange={(e) => setFormData({...formData, meeting_type: e.target.value})}
-              className="input-field"
               required
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              value={formData.scholar_id}
+              onChange={(e) => setFormData({ ...formData, scholar_id: e.target.value })}
             >
-              <option value="regular">Regular Meeting</option>
-              <option value="dc_meeting">DC Meeting</option>
+              <option value="">Choose a scholar</option>
+              {scholars.map((scholar) => (
+                <option key={scholar.id} value={scholar.id}>
+                  {scholar.user?.name} ({scholar.enrollment_number})
+                </option>
+              ))}
             </select>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Meeting Title <span className="text-red-500">*</span>
+              Meeting Title *
             </label>
             <input
               type="text"
-              value={formData.title}
-              onChange={(e) => setFormData({...formData, title: e.target.value})}
-              className="input-field"
-              placeholder="e.g., Q3 Progress Discussion"
               required
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              placeholder="e.g., Progress Review, Thesis Discussion"
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Description
+            </label>
+            <textarea
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              rows="4"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="Meeting agenda and topics to discuss..."
+            />
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Date <span className="text-red-500">*</span>
+                Date & Time *
               </label>
               <input
-                type="date"
-                value={formData.scheduled_date}
-                onChange={(e) => setFormData({...formData, scheduled_date: e.target.value})}
-                className="input-field"
-                min={new Date().toISOString().split('T')[0]}
+                type="datetime-local"
                 required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                value={formData.scheduled_time}
+                onChange={(e) => setFormData({ ...formData, scheduled_time: e.target.value })}
               />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Time <span className="text-red-500">*</span>
+                Duration (minutes) *
               </label>
-              <input
-                type="time"
-                value={formData.scheduled_time}
-                onChange={(e) => setFormData({...formData, scheduled_time: e.target.value})}
-                className="input-field"
+              <select
                 required
-              />
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                value={formData.duration}
+                onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
+              >
+                <option value="30">30 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="90">1.5 hours</option>
+                <option value="120">2 hours</option>
+              </select>
             </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Location
+              Meeting Link (Optional)
             </label>
             <input
-              type="text"
-              value={formData.location}
-              onChange={(e) => setFormData({...formData, location: e.target.value})}
-              className="input-field"
-              placeholder="e.g., Room 301, Admin Block or Zoom Link"
+              type="url"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              value={formData.meeting_link}
+              onChange={(e) => setFormData({ ...formData, meeting_link: e.target.value })}
+              placeholder="https://meet.google.com/..."
             />
+            <p className="mt-1 text-sm text-gray-500">
+              Provide a video conferencing link for virtual meetings
+            </p>
           </div>
 
-          <button 
-            type="submit" 
-            disabled={loading || scholars.length === 0} 
-            className="btn-primary w-full"
-          >
-            {loading ? 'Scheduling...' : 'Schedule Meeting'}
-          </button>
+          <div className="flex gap-4">
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+            >
+              {loading ? 'Scheduling...' : 'Schedule Meeting'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormData({
+                scholar_id: '',
+                title: '',
+                description: '',
+                scheduled_time: '',
+                duration: '60',
+                meeting_link: ''
+              })}
+              className="px-6 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300 font-medium"
+            >
+              Reset
+            </button>
+          </div>
         </form>
       </div>
     </div>
@@ -540,7 +503,7 @@ function ScheduleMeeting() {
 function MeetingsList() {
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('upcoming');
 
   useEffect(() => {
     fetchMeetings();
@@ -549,231 +512,189 @@ function MeetingsList() {
   const fetchMeetings = async () => {
     try {
       const response = await guideService.getMeetings();
-      const meetingsData = Array.isArray(response) ? response : 
-                          response.meetings || response.data || [];
-      setMeetings(meetingsData);
+      setMeetings(response.meetings || []);
     } catch (error) {
       toast.error('Failed to load meetings');
-      setMeetings([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const now = new Date();
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'scheduled': return 'bg-blue-100 text-blue-800';
+      case 'completed': return 'bg-green-100 text-green-800';
+      case 'cancelled': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
   const filteredMeetings = meetings.filter(meeting => {
-    const meetingDate = new Date(meeting.scheduled_date);
-    if (filter === 'upcoming') return meetingDate >= now;
-    if (filter === 'past') return meetingDate < now;
+    const meetingDate = new Date(meeting.scheduled_time);
+    const now = new Date();
+
+    if (filter === 'upcoming') {
+      return meetingDate > now && meeting.status === 'scheduled';
+    } else if (filter === 'past') {
+      return meetingDate < now || meeting.status === 'completed';
+    }
     return true;
   });
 
-  const sortedMeetings = [...filteredMeetings].sort((a, b) => 
-    new Date(b.scheduled_date) - new Date(a.scheduled_date)
-  );
-
   if (loading) {
-    return (
-      <div className="text-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-        <p className="text-gray-600">Loading meetings...</p>
-      </div>
-    );
+    return <div className="flex justify-center items-center h-64">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+    </div>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Scheduled Meetings</h2>
-        <div className="flex gap-3">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)} className="input-field">
-            <option value="all">All Meetings</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="past">Past</option>
-          </select>
-          <button onClick={fetchMeetings} className="btn-secondary flex items-center gap-2">
-            <Clock className="w-4 h-4" />
-            Refresh
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">All Meetings</h2>
+          <p className="text-gray-600 mt-1">View and manage your scheduled meetings</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setFilter('upcoming')}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+              filter === 'upcoming'
+                ? 'bg-purple-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            Upcoming
+          </button>
+          <button
+            onClick={() => setFilter('past')}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+              filter === 'past'
+                ? 'bg-purple-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            Past
+          </button>
+          <button
+            onClick={() => setFilter('all')}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+              filter === 'all'
+                ? 'bg-purple-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            All
           </button>
         </div>
       </div>
 
-      {sortedMeetings.length === 0 ? (
-        <div className="card text-center py-12">
-          <Calendar className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-          <p className="text-gray-500">No meetings scheduled yet</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {sortedMeetings.map((meeting) => {
-            const meetingDate = new Date(meeting.scheduled_date);
-            const isUpcoming = meetingDate >= now;
-            
-            return (
-              <div key={meeting.id} className={`card hover:shadow-lg transition-shadow ${!isUpcoming ? 'opacity-75' : ''}`}>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                      isUpcoming ? 'bg-purple-100 text-purple-600' : 'bg-gray-100 text-gray-600'
-                    }`}>
-                      <Calendar className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-gray-900">{meeting.title || 'Meeting'}</h3>
-                      <p className="text-sm text-gray-500">
-                        {meeting.meeting_type === 'regular' ? 'Regular Meeting' : 'DC Meeting'}
-                      </p>
-                    </div>
-                  </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    meeting.status === 'scheduled' ? 'bg-blue-100 text-blue-700' :
-                    meeting.status === 'completed' ? 'bg-green-100 text-green-700' :
-                    'bg-gray-100 text-gray-700'
-                  }`}>
+      <div className="grid gap-6">
+        {filteredMeetings.map((meeting) => (
+          <div key={meeting.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-2">
+                  <h3 className="text-lg font-semibold text-gray-900">{meeting.title}</h3>
+                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(meeting.status)}`}>
                     {meeting.status}
                   </span>
                 </div>
-
-                <div className="space-y-3 text-sm">
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Users className="w-4 h-4" />
-                    <span>{meeting.scholar?.user?.name || meeting.scholar?.name || 'Scholar'}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Clock className="w-4 h-4" />
-                    <span>
-                      {meetingDate.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-                      {' at '}
-                      {meetingDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-
-                  {meeting.location && (
-                    <div className="flex items-center gap-2 text-gray-600">
-                      <MapPin className="w-4 h-4" />
-                      <span>{meeting.location}</span>
-                    </div>
-                  )}
-
-                  <div className="pt-3 border-t">
-                    <div className="flex gap-2">
-                      <button className="btn-primary text-xs py-2 flex-1 flex items-center justify-center gap-1">
-                        <Eye className="w-4 h-4" />
-                        View Details
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <p className="text-gray-600">{meeting.description}</p>
               </div>
-            );
-          })}
-        </div>
-      )}
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4 mb-4">
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Users className="w-4 h-4" />
+                <span>{meeting.scholar?.user?.name || 'N/A'}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Calendar className="w-4 h-4" />
+                <span>{new Date(meeting.scheduled_time).toLocaleString()}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Clock className="w-4 h-4" />
+                <span>{meeting.duration} minutes</span>
+              </div>
+              {meeting.meeting_link && (
+                <div className="flex items-center gap-2 text-sm">
+                  <a
+                    href={meeting.meeting_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-purple-600 hover:text-purple-700 font-medium"
+                  >
+                    Join Meeting →
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {filteredMeetings.length === 0 && (
+          <div className="text-center py-12">
+            <Calendar className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No meetings found</h3>
+            <p className="text-gray-600">
+              {filter === 'upcoming' ? 'No upcoming meetings scheduled' : 'No meetings in this category'}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-// ✅ NEW: Meeting Management Component (Requests + Actions + Cleanup)
+// Meeting Management Component
 function MeetingManagement() {
-  const [activeTab, setActiveTab] = useState('requests'); // requests, scheduled, completed
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedMeeting, setSelectedMeeting] = useState(null);
-  const [showActionModal, setShowActionModal] = useState(false);
-  const [actionType, setActionType] = useState(''); // approve, reject, complete, reschedule
-  const [rescheduleData, setRescheduleData] = useState({ date: '', time: '' });
 
   useEffect(() => {
-    fetchAllMeetings();
+    fetchMeetings();
   }, []);
 
-  const fetchAllMeetings = async () => {
+  const fetchMeetings = async () => {
     try {
       const response = await guideService.getMeetings();
-      const meetingsData = Array.isArray(response) ? response : 
-                          response.meetings || response.data || [];
-      setMeetings(meetingsData);
+      setMeetings(response.meetings || []);
     } catch (error) {
       toast.error('Failed to load meetings');
-      setMeetings([]);
     } finally {
       setLoading(false);
     }
   };
 
-  // Filter meetings by tab
-  const filteredMeetings = meetings.filter(meeting => {
-    if (activeTab === 'requests') return meeting.status === 'pending';
-    if (activeTab === 'scheduled') return meeting.status === 'scheduled' || meeting.status === 'approved';
-    if (activeTab === 'completed') return meeting.status === 'completed';
-    return false;
-  });
-
-  // Handle meeting actions
-  const handleAction = (meeting, action) => {
-    setSelectedMeeting(meeting);
-    setActionType(action);
-    setShowActionModal(true);
-  };
-
-  const executeAction = async () => {
-    if (!selectedMeeting) return;
-
+  const handleCompleteMeeting = async (meetingId) => {
     try {
-      let response;
-      
-      switch (actionType) {
-        case 'approve':
-          response = await guideService.approveMeeting(selectedMeeting.id);
-          toast.success('Meeting approved successfully!');
-          break;
-          
-        case 'reject':
-          response = await guideService.rejectMeeting(selectedMeeting.id);
-          toast.success('Meeting rejected');
-          break;
-          
-        case 'complete':
-          response = await guideService.completeMeeting(selectedMeeting.id);
-          toast.success('Meeting marked as completed');
-          break;
-          
-        case 'reschedule':
-          if (!rescheduleData.date || !rescheduleData.time) {
-            toast.error('Please select date and time');
-            return;
-          }
-          response = await guideService.rescheduleMeeting(selectedMeeting.id, {
-            scheduled_date: `${rescheduleData.date}T${rescheduleData.time}:00`
-          });
-          toast.success('Meeting rescheduled successfully');
-          break;
-          
-        default:
-          break;
-      }
-
-      fetchAllMeetings(); // Refresh list
-      setShowActionModal(false);
-      setSelectedMeeting(null);
-      setRescheduleData({ date: '', time: '' });
-      
+      await guideService.completeMeeting(meetingId);
+      toast.success('Meeting marked as completed');
+      fetchMeetings();
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Action failed');
+      toast.error('Failed to complete meeting');
     }
   };
 
-  // Cleanup old completed meetings (older than 6 months)
-  const handleCleanupOld = async () => {
-    if (!window.confirm('Delete all meetings completed more than 6 months ago?')) {
-      return;
-    }
+  const handleCancelMeeting = async (meetingId) => {
+    if (!window.confirm('Are you sure you want to cancel this meeting?')) return;
 
     try {
-      const response = await guideService.cleanupOldMeetings();
-      toast.success(`Deleted ${response.deleted_count || 0} old meetings`);
-      fetchAllMeetings();
+      await guideService.cancelMeeting(meetingId);
+      toast.success('Meeting cancelled');
+      fetchMeetings();
+    } catch (error) {
+      toast.error('Failed to cancel meeting');
+    }
+  };
+
+  const handleCleanupOld = async () => {
+    if (!window.confirm('Delete all completed and cancelled meetings older than 30 days?')) return;
+
+    try {
+      await guideService.cleanupOldMeetings();
+      toast.success('Old meetings cleaned up successfully');
+      fetchMeetings();
     } catch (error) {
       toast.error('Failed to cleanup old meetings');
     }
@@ -782,247 +703,812 @@ function MeetingManagement() {
   if (loading) {
     return (
       <div className="text-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-        <p className="text-gray-600">Loading meetings...</p>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto"></div>
+        <p className="text-gray-600 mt-4">Loading meetings...</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Meeting Management</h2>
-        <button 
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Meeting Management</h2>
+          <p className="text-gray-600 mt-1">Manage and track all your meetings</p>
+        </div>
+        <button
           onClick={handleCleanupOld}
-          className="btn-secondary flex items-center gap-2"
+          className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors"
         >
           <Trash2 className="w-4 h-4" />
           Cleanup Old Meetings
         </button>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-4 border-b">
-        <button
-          onClick={() => setActiveTab('requests')}
-          className={`px-4 py-2 font-medium transition-colors border-b-2 ${
-            activeTab === 'requests'
-              ? 'border-purple-600 text-purple-600'
-              : 'border-transparent text-gray-600 hover:text-gray-900'
-          }`}
-        >
-          Requests ({meetings.filter(m => m.status === 'pending').length})
-        </button>
-        <button
-          onClick={() => setActiveTab('scheduled')}
-          className={`px-4 py-2 font-medium transition-colors border-b-2 ${
-            activeTab === 'scheduled'
-              ? 'border-purple-600 text-purple-600'
-              : 'border-transparent text-gray-600 hover:text-gray-900'
-          }`}
-        >
-          Scheduled ({meetings.filter(m => m.status === 'scheduled' || m.status === 'approved').length})
-        </button>
-        <button
-          onClick={() => setActiveTab('completed')}
-          className={`px-4 py-2 font-medium transition-colors border-b-2 ${
-            activeTab === 'completed'
-              ? 'border-purple-600 text-purple-600'
-              : 'border-transparent text-gray-600 hover:text-gray-900'
-          }`}
-        >
-          Completed ({meetings.filter(m => m.status === 'completed').length})
-        </button>
-      </div>
-
-      {/* Meetings Grid */}
-      {filteredMeetings.length === 0 ? (
-        <div className="card text-center py-12">
-          <Calendar className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-          <p className="text-gray-500">
-            {activeTab === 'requests' && 'No pending requests'}
-            {activeTab === 'scheduled' && 'No scheduled meetings'}
-            {activeTab === 'completed' && 'No completed meetings'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {filteredMeetings.map((meeting) => {
-            const meetingDate = new Date(meeting.scheduled_date);
-            
-            return (
-              <div key={meeting.id} className="card hover:shadow-lg transition-shadow">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                      meeting.status === 'pending' ? 'bg-yellow-100 text-yellow-600' :
-                      meeting.status === 'approved' || meeting.status === 'scheduled' ? 'bg-blue-100 text-blue-600' :
-                      'bg-green-100 text-green-600'
-                    }`}>
-                      <Calendar className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-gray-900">{meeting.title || 'Meeting'}</h3>
-                      <p className="text-sm text-gray-500">
-                        {meeting.meeting_type === 'regular' ? 'Regular Meeting' : 'DC Meeting'}
-                      </p>
-                    </div>
-                  </div>
+      <div className="grid gap-6">
+        {meetings.map((meeting) => (
+          <div key={meeting.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-2">
+                  <h3 className="text-lg font-semibold text-gray-900">{meeting.title}</h3>
                   <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    meeting.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                    meeting.status === 'approved' || meeting.status === 'scheduled' ? 'bg-blue-100 text-blue-700' :
-                    'bg-green-100 text-green-700'
+                    meeting.status === 'scheduled' ? 'bg-blue-100 text-blue-800' :
+                    meeting.status === 'completed' ? 'bg-green-100 text-green-800' :
+                    'bg-red-100 text-red-800'
                   }`}>
                     {meeting.status}
                   </span>
                 </div>
-
-                <div className="space-y-3 text-sm">
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Users className="w-4 h-4" />
-                    <span>{meeting.scholar?.user?.name || meeting.scholar?.name || 'Scholar'}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Clock className="w-4 h-4" />
-                    <span>
-                      {meetingDate.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-                      {' at '}
-                      {meetingDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-
-                  {meeting.location && (
-                    <div className="flex items-center gap-2 text-gray-600">
-                      <MapPin className="w-4 h-4" />
-                      <span>{meeting.location}</span>
-                    </div>
-                  )}
-
-                  <div className="pt-3 border-t">
-                    <div className="flex gap-2 flex-wrap">
-                      {/* Actions for PENDING requests */}
-                      {meeting.status === 'pending' && (
-                        <>
-                          <button 
-                            onClick={() => handleAction(meeting, 'approve')}
-                            className="btn-primary text-xs py-2 px-3 flex items-center gap-1"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                            Approve
-                          </button>
-                          <button 
-                            onClick={() => handleAction(meeting, 'reject')}
-                            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1 text-red-600"
-                          >
-                            <XCircle className="w-4 h-4" />
-                            Reject
-                          </button>
-                        </>
-                      )}
-
-                      {/* Actions for SCHEDULED meetings */}
-                      {(meeting.status === 'scheduled' || meeting.status === 'approved') && (
-                        <>
-                          <button 
-                            onClick={() => handleAction(meeting, 'complete')}
-                            className="btn-primary text-xs py-2 px-3 flex items-center gap-1"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                            Mark Complete
-                          </button>
-                          <button 
-                            onClick={() => handleAction(meeting, 'reschedule')}
-                            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1"
-                          >
-                            <Edit className="w-4 h-4" />
-                            Reschedule
-                          </button>
-                        </>
-                      )}
-
-                      {/* View details always available */}
-                      <button className="btn-secondary text-xs py-2 px-3 flex items-center gap-1">
-                        <Eye className="w-4 h-4" />
-                        View
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <p className="text-gray-600">{meeting.description}</p>
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Action Modal */}
-      {showActionModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <h3 className="text-xl font-bold mb-4">
-              {actionType === 'approve' && 'Approve Meeting'}
-              {actionType === 'reject' && 'Reject Meeting'}
-              {actionType === 'complete' && 'Mark as Completed'}
-              {actionType === 'reschedule' && 'Reschedule Meeting'}
-            </h3>
-
-            <div className="mb-4">
-              <p className="text-gray-600">
-                <strong>Meeting:</strong> {selectedMeeting?.title}
-              </p>
-              <p className="text-gray-600">
-                <strong>Scholar:</strong> {selectedMeeting?.scholar?.user?.name || selectedMeeting?.scholar?.name}
-              </p>
-              <p className="text-gray-600">
-                <strong>Current Date:</strong> {new Date(selectedMeeting?.scheduled_date).toLocaleString()}
-              </p>
             </div>
 
-            {/* Reschedule form */}
-            {actionType === 'reschedule' && (
-              <div className="space-y-4 mb-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    New Date
-                  </label>
-                  <input
-                    type="date"
-                    value={rescheduleData.date}
-                    onChange={(e) => setRescheduleData({...rescheduleData, date: e.target.value})}
-                    className="input-field"
-                    min={new Date().toISOString().split('T')[0]}
-                    required
-                  />
+            <div className="grid md:grid-cols-3 gap-4 mb-4">
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Users className="w-4 h-4" />
+                <span>{meeting.scholar?.user?.name || 'N/A'}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Calendar className="w-4 h-4" />
+                <span>{new Date(meeting.scheduled_time).toLocaleString()}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Clock className="w-4 h-4" />
+                <span>{meeting.duration} minutes</span>
+              </div>
+            </div>
+
+            {meeting.status === 'scheduled' && (
+              <div className="flex gap-3 pt-4 border-t">
+                <button
+                  onClick={() => handleCompleteMeeting(meeting.id)}
+                  className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  Mark Complete
+                </button>
+                <button
+                  onClick={() => handleCancelMeeting(meeting.id)}
+                  className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors"
+                >
+                  <XCircle className="w-4 h-4" />
+                  Cancel
+                </button>
+                {meeting.meeting_link && (
+                  <a
+                    href={meeting.meeting_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 px-4 py-2 bg-purple-50 text-purple-600 rounded-lg hover:bg-purple-100 transition-colors"
+                  >
+                    Join Meeting →
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+
+        {meetings.length === 0 && (
+          <div className="text-center py-12">
+            <Calendar className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No meetings found</h3>
+            <p className="text-gray-600">Schedule your first meeting to get started</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// NEW: Travel Grants Review Component
+// ============================================
+function TravelGrantsReview() {
+  const [grants, setGrants] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('all');
+  const [selectedGrant, setSelectedGrant] = useState(null);
+  const [showApproveModal, setShowApproveModal] = useState(false);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [remarks, setRemarks] = useState('');
+  const [rejectionReason, setRejectionReason] = useState('');
+
+  useEffect(() => {
+    fetchGrants();
+  }, []);
+
+  const fetchGrants = async () => {
+    try {
+      const response = await guideService.getTravelGrants();
+      setGrants(response.grants || []);
+    } catch (error) {
+      toast.error('Failed to load travel grants');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApprove = async () => {
+    try {
+      await guideService.approveTravelGrant(selectedGrant.id, remarks);
+      toast.success('Grant approved successfully');
+      setShowApproveModal(false);
+      setRemarks('');
+      setSelectedGrant(null);
+      fetchGrants();
+    } catch (error) {
+      toast.error('Failed to approve grant');
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectionReason.trim()) {
+      toast.error('Please provide a reason for rejection');
+      return;
+    }
+
+    try {
+      await guideService.rejectTravelGrant(selectedGrant.id, rejectionReason);
+      toast.success('Grant rejected');
+      setShowRejectModal(false);
+      setRejectionReason('');
+      setSelectedGrant(null);
+      fetchGrants();
+    } catch (error) {
+      toast.error('Failed to reject grant');
+    }
+  };
+
+  const filteredGrants = grants.filter(grant => {
+    if (filter === 'all') return true;
+    return grant.status === filter;
+  });
+
+  const stats = {
+    total: grants.length,
+    pending: grants.filter(g => g.status === 'pending').length,
+    approved: grants.filter(g => g.status === 'approved').length,
+    rejected: grants.filter(g => g.status === 'rejected').length
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h2 className="text-2xl font-bold text-gray-900">Travel Grants Review</h2>
+        <p className="text-gray-600 mt-1">Review and approve travel grant requests from scholars</p>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Total Requests</p>
+              <p className="text-3xl font-bold text-gray-900 mt-2">{stats.total}</p>
+            </div>
+            <div className="p-3 bg-blue-50 rounded-lg">
+              <Briefcase className="w-8 h-8 text-blue-600" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Pending</p>
+              <p className="text-3xl font-bold text-orange-600 mt-2">{stats.pending}</p>
+            </div>
+            <div className="p-3 bg-orange-50 rounded-lg">
+              <Clock className="w-8 h-8 text-orange-600" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Approved</p>
+              <p className="text-3xl font-bold text-green-600 mt-2">{stats.approved}</p>
+            </div>
+            <div className="p-3 bg-green-50 rounded-lg">
+              <CheckCircle className="w-8 h-8 text-green-600" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Rejected</p>
+              <p className="text-3xl font-bold text-red-600 mt-2">{stats.rejected}</p>
+            </div>
+            <div className="p-3 bg-red-50 rounded-lg">
+              <XCircle className="w-8 h-8 text-red-600" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex gap-2">
+        {['all', 'pending', 'approved', 'rejected'].map((status) => (
+          <button
+            key={status}
+            onClick={() => setFilter(status)}
+            className={`px-4 py-2 rounded-lg font-medium capitalize transition-colors ${
+              filter === status
+                ? 'bg-purple-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            {status}
+          </button>
+        ))}
+      </div>
+
+      {/* Grants List */}
+      <div className="grid gap-6">
+        {filteredGrants.map((grant) => (
+          <div key={grant.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-2">
+                  <h3 className="text-lg font-semibold text-gray-900 capitalize">
+                    {grant.grant_type} - {grant.conference_type === 'national' ? '🇮🇳 National' : '🌍 International'}
+                  </h3>
+                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                    grant.status === 'pending' ? 'bg-orange-100 text-orange-800' :
+                    grant.status === 'approved' ? 'bg-green-100 text-green-800' :
+                    'bg-red-100 text-red-800'
+                  }`}>
+                    {grant.status}
+                  </span>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    New Time
-                  </label>
-                  <input
-                    type="time"
-                    value={rescheduleData.time}
-                    onChange={(e) => setRescheduleData({...rescheduleData, time: e.target.value})}
-                    className="input-field"
-                    required
-                  />
-                </div>
+                <p className="text-gray-600">{grant.purpose}</p>
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4 mb-4">
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Users className="w-4 h-4" />
+                <span>{grant.scholar?.user?.name || 'N/A'}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <MapPin className="w-4 h-4" />
+                <span>{grant.destination}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Calendar className="w-4 h-4" />
+                <span>
+                  {new Date(grant.start_date).toLocaleDateString()} - {new Date(grant.end_date).toLocaleDateString()}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Award className="w-4 h-4" />
+                <span className="font-medium">₹{grant.amount_requested?.toLocaleString()}</span>
+              </div>
+            </div>
+
+            {grant.guide_remarks && (
+              <div className="mt-4 p-3 bg-blue-50 rounded-lg">
+                <p className="text-sm font-medium text-blue-900 mb-1">Remarks:</p>
+                <p className="text-sm text-blue-800">{grant.guide_remarks}</p>
               </div>
             )}
 
+            {grant.rejection_reason && (
+              <div className="mt-4 p-3 bg-red-50 rounded-lg">
+                <p className="text-sm font-medium text-red-900 mb-1">Rejection Reason:</p>
+                <p className="text-sm text-red-800">{grant.rejection_reason}</p>
+              </div>
+            )}
+
+            {grant.status === 'pending' && (
+              <div className="flex gap-3 pt-4 border-t">
+                <button
+                  onClick={() => {
+                    setSelectedGrant(grant);
+                    setShowApproveModal(true);
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  Approve
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedGrant(grant);
+                    setShowRejectModal(true);
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors"
+                >
+                  <XCircle className="w-4 h-4" />
+                  Reject
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+
+        {filteredGrants.length === 0 && (
+          <div className="text-center py-12">
+            <Briefcase className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No grants found</h3>
+            <p className="text-gray-600">
+              {filter === 'all' ? 'No travel grant requests yet' : `No ${filter} grant requests`}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Approve Modal */}
+      {showApproveModal && selectedGrant && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Approve Travel Grant</h3>
+            <p className="text-gray-600 mb-4">
+              Approve grant request for {selectedGrant.scholar?.user?.name}?
+            </p>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Remarks (Optional)
+              </label>
+              <textarea
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                rows="3"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="Add any comments or conditions..."
+              />
+            </div>
+
             <div className="flex gap-3">
-              <button 
-                onClick={executeAction}
-                className="btn-primary flex-1"
+              <button
+                onClick={handleApprove}
+                className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
               >
-                Confirm
+                Approve
               </button>
-              <button 
+              <button
                 onClick={() => {
-                  setShowActionModal(false);
-                  setSelectedMeeting(null);
-                  setRescheduleData({ date: '', time: '' });
+                  setShowApproveModal(false);
+                  setRemarks('');
+                  setSelectedGrant(null);
                 }}
-                className="btn-secondary flex-1"
+                className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Modal */}
+      {showRejectModal && selectedGrant && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Reject Travel Grant</h3>
+            <p className="text-gray-600 mb-4">
+              Please provide a reason for rejecting this grant request.
+            </p>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Rejection Reason *
+              </label>
+              <textarea
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                rows="3"
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="Explain why this request is being rejected..."
+                required
+              />
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={handleReject}
+                className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"
+              >
+                Reject
+              </button>
+              <button
+                onClick={() => {
+                  setShowRejectModal(false);
+                  setRejectionReason('');
+                  setSelectedGrant(null);
+                }}
+                className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================
+// LEAVE APPLICATIONS REVIEW COMPONENT
+// ============================================
+function LeaveApplicationsReview() {
+  const [leaves, setLeaves] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('all');
+  const [selectedLeave, setSelectedLeave] = useState(null);
+  const [showApproveModal, setShowApproveModal] = useState(false);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [remarks, setRemarks] = useState('');
+
+  useEffect(() => {
+    fetchLeaves();
+  }, []);
+
+  const fetchLeaves = async () => {
+    try {
+      const response = await guideService.getLeaveApplications();
+      setLeaves(response.leaves || []);
+    } catch (error) {
+      toast.error('Failed to load leave applications');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApprove = async () => {
+    try {
+      await guideService.approveLeave(selectedLeave.id, remarks);
+      toast.success('Leave application approved');
+      setShowApproveModal(false);
+      setRemarks('');
+      setSelectedLeave(null);
+      fetchLeaves();
+    } catch (error) {
+      toast.error('Failed to approve leave application');
+    }
+  };
+
+  const handleReject = async () => {
+    if (!remarks.trim()) {
+      toast.error('Please provide a reason for rejection');
+      return;
+    }
+
+    try {
+      await guideService.rejectLeave(selectedLeave.id, remarks);
+      toast.success('Leave application rejected');
+      setShowRejectModal(false);
+      setRemarks('');
+      setSelectedLeave(null);
+      fetchLeaves();
+    } catch (error) {
+      toast.error('Failed to reject leave application');
+    }
+  };
+
+  const filteredLeaves = leaves.filter(leave => {
+    if (filter === 'all') return true;
+    return leave.status === filter;
+  });
+
+  const stats = {
+    total: leaves.length,
+    pending: leaves.filter(l => l.status === 'pending').length,
+    approved: leaves.filter(l => l.status === 'approved').length,
+    rejected: leaves.filter(l => l.status === 'rejected').length
+  };
+
+  const leaveTypes = {
+    casual: { label: 'Casual Leave', color: 'blue' },
+    medical: { label: 'Medical Leave', color: 'red' },
+    academic: { label: 'Academic Leave', color: 'purple' },
+    emergency: { label: 'Emergency Leave', color: 'orange' },
+    vacation: { label: 'Vacation Leave', color: 'green' }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h2 className="text-2xl font-bold text-gray-900">Leave Applications</h2>
+        <p className="text-gray-600 mt-1">Review and approve leave requests from your scholars</p>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Total Requests</p>
+              <p className="text-3xl font-bold text-gray-900 mt-2">{stats.total}</p>
+            </div>
+            <div className="p-3 bg-blue-50 rounded-lg">
+              <Calendar className="w-8 h-8 text-blue-600" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Pending</p>
+              <p className="text-3xl font-bold text-orange-600 mt-2">{stats.pending}</p>
+            </div>
+            <div className="p-3 bg-orange-50 rounded-lg">
+              <Clock className="w-8 h-8 text-orange-600" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Approved</p>
+              <p className="text-3xl font-bold text-green-600 mt-2">{stats.approved}</p>
+            </div>
+            <div className="p-3 bg-green-50 rounded-lg">
+              <CheckCircle className="w-8 h-8 text-green-600" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Rejected</p>
+              <p className="text-3xl font-bold text-red-600 mt-2">{stats.rejected}</p>
+            </div>
+            <div className="p-3 bg-red-50 rounded-lg">
+              <XCircle className="w-8 h-8 text-red-600" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex gap-2">
+        {['all', 'pending', 'approved', 'rejected'].map((status) => (
+          <button
+            key={status}
+            onClick={() => setFilter(status)}
+            className={`px-4 py-2 rounded-lg font-medium capitalize transition-colors ${
+              filter === status
+                ? 'bg-purple-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            {status}
+          </button>
+        ))}
+      </div>
+
+      {/* Leave Applications List */}
+      <div className="grid gap-6">
+        {filteredLeaves.map((leave) => {
+          const leaveType = leaveTypes[leave.leave_type] || { label: leave.leave_type, color: 'gray' };
+          const startDate = leave.start_date ? new Date(leave.start_date) : null;
+          const endDate = leave.end_date ? new Date(leave.end_date) : null;
+
+          return (
+            <div key={leave.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-2">
+                    <h3 className="text-lg font-semibold text-gray-900">{leaveType.label}</h3>
+                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                      leave.status === 'pending' ? 'bg-orange-100 text-orange-800' :
+                      leave.status === 'approved' ? 'bg-green-100 text-green-800' :
+                      'bg-red-100 text-red-800'
+                    }`}>
+                      {leave.status}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4 mb-4">
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Users className="w-4 h-4" />
+                  <span>{leave.scholar?.name || 'N/A'}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Mail className="w-4 h-4" />
+                  <span>{leave.scholar?.email || 'N/A'}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Calendar className="w-4 h-4" />
+                  <span>
+                    {startDate && endDate ? 
+                      `${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()}` 
+                      : 'N/A'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Clock className="w-4 h-4" />
+                  <span className="font-medium">{leave.days} day{leave.days !== 1 ? 's' : ''}</span>
+                </div>
+              </div>
+
+              {leave.reason && (
+                <div className="bg-gray-50 p-3 rounded-lg mb-4">
+                  <p className="text-sm font-medium text-gray-700 mb-1">Reason:</p>
+                  <p className="text-sm text-gray-600">{leave.reason}</p>
+                </div>
+              )}
+
+              {leave.address_during_leave && (
+                <div className="text-sm text-gray-600 mb-2">
+                  <span className="font-medium">Address during leave:</span> {leave.address_during_leave}
+                </div>
+              )}
+
+              {leave.emergency_contact && (
+                <div className="text-sm text-gray-600 mb-4">
+                  <span className="font-medium">Emergency contact:</span> {leave.emergency_contact}
+                </div>
+              )}
+
+              {leave.remarks && (
+                <div className={`p-3 rounded-lg mb-4 ${
+                  leave.status === 'approved' ? 'bg-green-50' : 'bg-red-50'
+                }`}>
+                  <p className={`text-sm font-medium mb-1 ${
+                    leave.status === 'approved' ? 'text-green-900' : 'text-red-900'
+                  }`}>
+                    Remarks:
+                  </p>
+                  <p className={`text-sm ${
+                    leave.status === 'approved' ? 'text-green-800' : 'text-red-800'
+                  }`}>
+                    {leave.remarks}
+                  </p>
+                </div>
+              )}
+
+              {leave.status === 'pending' && (
+                <div className="flex gap-3 pt-4 border-t">
+                  <button
+                    onClick={() => {
+                      setSelectedLeave(leave);
+                      setShowApproveModal(true);
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors"
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSelectedLeave(leave);
+                      setShowRejectModal(true);
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    Reject
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {filteredLeaves.length === 0 && (
+          <div className="text-center py-12">
+            <Calendar className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No leave applications found</h3>
+            <p className="text-gray-600">
+              {filter === 'all' ? 'No leave requests yet' : `No ${filter} leave requests`}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Approve Modal */}
+      {showApproveModal && selectedLeave && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Approve Leave Application</h3>
+            <p className="text-gray-600 mb-4">
+              Approve leave request for {selectedLeave.scholar?.name}?
+            </p>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Remarks (Optional)
+              </label>
+              <textarea
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                rows="3"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="Add any comments or conditions..."
+              />
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={handleApprove}
+                className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
+              >
+                Approve
+              </button>
+              <button
+                onClick={() => {
+                  setShowApproveModal(false);
+                  setRemarks('');
+                  setSelectedLeave(null);
+                }}
+                className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Modal */}
+      {showRejectModal && selectedLeave && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Reject Leave Application</h3>
+            <p className="text-gray-600 mb-4">
+              Please provide a reason for rejecting this leave request.
+            </p>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Rejection Reason *
+              </label>
+              <textarea
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                rows="3"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="Explain why this request is being rejected..."
+                required
+              />
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={handleReject}
+                className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"
+              >
+                Reject
+              </button>
+              <button
+                onClick={() => {
+                  setShowRejectModal(false);
+                  setRemarks('');
+                  setSelectedLeave(null);
+                }}
+                className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300"
               >
                 Cancel
               </button>
@@ -1036,22 +1522,22 @@ function MeetingManagement() {
 
 // Main Guide Dashboard Component
 export default function GuideDashboard() {
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user, logout } = useAuthStore();
-  const navigate = useNavigate();
 
   useEffect(() => {
-    fetchDashboard();
+    fetchDashboardData();
   }, []);
 
-  const fetchDashboard = async () => {
+  const fetchDashboardData = async () => {
     try {
-      const data = await guideService.getDashboard();
-      setDashboardData(data);
+      const response = await guideService.getDashboard();
+      setDashboardData(response);
     } catch (error) {
-      toast.error('Failed to load dashboard');
+      toast.error('Failed to load dashboard data');
     } finally {
       setLoading(false);
     }
@@ -1064,12 +1550,14 @@ export default function GuideDashboard() {
   };
 
   const menuItems = [
-    { path: '/guide', icon: <BarChart3 />, label: 'Dashboard' },
-    { path: '/guide/scholars', icon: <Users />, label: 'My Scholars' },
-    { path: '/guide/reviews', icon: <FileText />, label: 'Reviews' },
-    { path: '/guide/meeting-management', icon: <Calendar />, label: 'Meeting Management' },
-    { path: '/guide/meetings', icon: <Calendar />, label: 'All Meetings' },
-    { path: '/guide/schedule', icon: <Plus />, label: 'Schedule Meeting' },
+      { path: '/guide', icon: <BarChart3 />, label: 'Dashboard' },
+      { path: '/guide/scholars', icon: <Users />, label: 'My Scholars' },
+      { path: '/guide/reviews', icon: <FileText />, label: 'Reviews' },
+      { path: '/guide/travel-grants', icon: <Briefcase />, label: 'Travel Grants' },
+      { path: '/guide/leave-applications', icon: <Calendar />, label: 'Leave Applications' }, // ✅ ADD THIS
+      { path: '/guide/meeting-management', icon: <Calendar />, label: 'Meeting Management' },
+      { path: '/guide/meetings', icon: <Calendar />, label: 'All Meetings' },
+      { path: '/guide/schedule', icon: <Plus />, label: 'Schedule Meeting' },
   ];
 
   if (loading) {
@@ -1092,28 +1580,32 @@ export default function GuideDashboard() {
             <div className="flex items-center">
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="lg:hidden p-2 rounded-md text-gray-600 hover:bg-gray-100"
+                className="lg:hidden p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
-                {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                {sidebarOpen ? <X /> : <Menu />}
               </button>
-              <GraduationCap className="w-8 h-8 text-purple-600 ml-2" />
-              <span className="ml-2 text-xl font-bold text-gray-900">Guide Portal</span>
+              <div className="flex items-center gap-3 ml-2 lg:ml-0">
+                <GraduationCap className="w-8 h-8 text-purple-600" />
+                <div>
+                  <h1 className="text-xl font-bold text-gray-900">Research Portal</h1>
+                  <p className="text-xs text-gray-600">Guide Dashboard</p>
+                </div>
+              </div>
             </div>
+
             <div className="flex items-center gap-4">
-              <button 
-                className="p-2 text-gray-600 hover:bg-gray-100 rounded-full relative"
-                onClick={() => toast.success('You have 3 new notifications')}
-              >
-                <Bell className="w-5 h-5" />
+              <button className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg relative">
+                <Bell className="w-6 h-6" />
                 <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
               </button>
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-medium">
-                  {user?.name?.charAt(0) || user?.full_name?.charAt(0) || 'U'}
+              <div className="flex items-center gap-3 pl-4 border-l">
+                <div className="text-right">
+                  <p className="text-sm font-medium text-gray-900">Dr. {user?.name || 'Guide'}</p>
+                  <p className="text-xs text-gray-600 capitalize">{user?.role || 'guide'}</p>
                 </div>
-                <span className="hidden md:block text-sm font-medium text-gray-700">
-                  {user?.name || user?.full_name || 'User'}
-                </span>
+                <div className="w-10 h-10 bg-gradient-to-br from-purple-400 to-indigo-600 rounded-full flex items-center justify-center text-white font-semibold">
+                  {user?.name?.charAt(0) || user?.full_name?.charAt(0) || 'G'}
+                </div>
               </div>
             </div>
           </div>
@@ -1156,6 +1648,8 @@ export default function GuideDashboard() {
             <Route path="/reviews" element={<div>Reviews - Coming Soon</div>} />
             <Route path="/meetings" element={<MeetingsList />} />
             <Route path="/meeting-management" element={<MeetingManagement />} />
+            <Route path="/travel-grants" element={<TravelGrantsReview />} />
+            <Route path="/leave-applications" element={<LeaveApplicationsReview />} /> {/* ✅ ADD THIS */}
           </Routes>
         </main>
       </div>

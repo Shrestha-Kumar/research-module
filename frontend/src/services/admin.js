@@ -273,4 +273,33 @@ export const adminService = {
     return response.data;
   },
 
+// ============================================
+  // LEAVE APPLICATIONS MANAGEMENT
+  // ============================================
+
+  getAllLeaveApplications: async (status = 'all') => {
+    const response = await api.get('/admin/leave-applications', {
+      params: { status }
+    });
+    return response.data;
+  },
+
+  getLeaveStats: async () => {
+    const response = await api.get('/admin/leave-applications/stats');
+    return response.data;
+  },
+
+
+  getAllTravelGrants: async (status = 'all') => {
+    const response = await api.get('/admin/travel-grants', {
+      params: { status }
+    });
+    return response.data;
+  },
+
+  getTravelGrantStats: async () => {
+    const response = await api.get('/admin/travel-grants/stats');
+    return response.data;
+  },
+
 };

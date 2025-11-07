@@ -7,6 +7,7 @@ from app.models.meeting import Meeting
 from app.models.scholar import Scholar
 from app.models.travel_grant import TravelGrant
 from datetime import datetime, timedelta    
+from app.models.leave import LeaveApplication
 
 
 bp = Blueprint('guide', __name__, url_prefix='/api/guide')
@@ -463,4 +464,122 @@ def reject_travel_grant(grant_id):
     except Exception as e:
         db.session.rollback()
         print(f"❌ Reject grant error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    
+# ============================================
+# LEAVE APPLICATIONS MANAGEMENT
+# ============================================
+
+@bp.route('/leave-applications', methods=['GET'])
+@jwt_required()
+def get_leave_applications():
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+        
+        # Get all leave applications from this guide's scholars
+        leaves = LeaveApplication.query.join(Scholar).filter(
+            Scholar.guide_id == guide.id
+        ).order_by(LeaveApplication.created_at.desc()).all()
+        
+        return jsonify({
+            'leaves': [leave.to_dict(include_scholar=True) for leave in leaves]
+        }), 200
+    except Exception as e:
+        print(f"❌ Get leave applications error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/leave-applications/<int:leave_id>/approve', methods=['POST'])
+@jwt_required()
+def approve_leave(leave_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+        
+        leave = LeaveApplication.query.get(leave_id)
+        if not leave:
+            return jsonify({'error': 'Leave application not found'}), 404
+        
+        # Check if this leave belongs to guide's scholar
+        if leave.scholar.guide_id != guide.id:
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        if leave.status != 'pending':
+            return jsonify({'error': 'Leave already processed'}), 400
+        
+        data = request.get_json() or {}
+        
+        leave.status = 'approved'
+        leave.approved_by = current_user_id
+        leave.remarks = data.get('remarks', '')
+        leave.updated_at = datetime.utcnow()
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Leave application approved successfully',
+            'leave': leave.to_dict(include_scholar=True)
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Approve leave error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/leave-applications/<int:leave_id>/reject', methods=['POST'])
+@jwt_required()
+def reject_leave(leave_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+        
+        leave = LeaveApplication.query.get(leave_id)
+        if not leave:
+            return jsonify({'error': 'Leave application not found'}), 404
+        
+        # Check if this leave belongs to guide's scholar
+        if leave.scholar.guide_id != guide.id:
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        if leave.status != 'pending':
+            return jsonify({'error': 'Leave already processed'}), 400
+        
+        data = request.get_json()
+        if not data or 'remarks' not in data:
+            return jsonify({'error': 'Rejection reason required'}), 400
+        
+        leave.status = 'rejected'
+        leave.approved_by = current_user_id
+        leave.remarks = data['remarks']
+        leave.updated_at = datetime.utcnow()
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Leave application rejected',
+            'leave': leave.to_dict(include_scholar=True)
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Reject leave error: {str(e)}")
         return jsonify({'error': str(e)}), 500

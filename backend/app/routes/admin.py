@@ -1898,6 +1898,51 @@ def export_scholars():
 # DOCUMENT REQUESTS MANAGEMENT - NEW ENDPOINTS
 # ============================================
 
+# @bp.route('/document-requests', methods=['GET', 'OPTIONS'])
+# @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+# @jwt_required()
+# @role_required(['admin'])
+# def get_all_document_requests():
+#     """Get all document requests from all scholars"""
+#     try:
+#         status_filter = request.args.get('status', 'all')
+        
+#         # Build query
+#         query = db.session.query(StudentDocument, Scholar, User).join(
+#             Scholar, StudentDocument.scholar_id == Scholar.id
+#         ).join(User, Scholar.user_id == User.id)
+        
+#         # Apply status filter
+#         if status_filter != 'all':
+#             query = query.filter(StudentDocument.status == status_filter)
+        
+#         # Order by requested date
+#         requests = query.order_by(StudentDocument.requested_at.desc()).all()
+        
+#         requests_data = []
+#         for doc, scholar, user in requests:
+#             doc_dict = doc.to_dict()
+#             doc_dict['scholar_name'] = user.full_name
+#             doc_dict['scholar_email'] = user.email
+#             doc_dict['enrollment_number'] = scholar.enrollment_number
+#             doc_dict['department'] = user.department
+            
+#             # Add approver name if available
+#             if doc.approved_by:
+#                 approver = User.query.get(doc.approved_by)
+#                 doc_dict['approved_by_name'] = approver.full_name if approver else 'Unknown'
+            
+#             requests_data.append(doc_dict)
+        
+#         print(f"✅ Returning {len(requests_data)} document requests")
+#         return jsonify(requests_data), 200
+        
+#     except Exception as e:
+#         print(f"❌ Error fetching document requests: {str(e)}")
+#         import traceback
+#         traceback.print_exc()
+#         return jsonify({'error': str(e)}), 500
+
 @bp.route('/document-requests', methods=['GET', 'OPTIONS'])
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
 @jwt_required()
@@ -1905,34 +1950,21 @@ def export_scholars():
 def get_all_document_requests():
     """Get all document requests from all scholars"""
     try:
+        from app.models.document import DocumentRequest  # ✅ Import here
+        
         status_filter = request.args.get('status', 'all')
         
-        # Build query
-        query = db.session.query(StudentDocument, Scholar, User).join(
-            Scholar, StudentDocument.scholar_id == Scholar.id
-        ).join(User, Scholar.user_id == User.id)
+        # Build query using DocumentRequest
+        query = DocumentRequest.query
         
         # Apply status filter
         if status_filter != 'all':
-            query = query.filter(StudentDocument.status == status_filter)
+            query = query.filter(DocumentRequest.status == status_filter)
         
-        # Order by requested date
-        requests = query.order_by(StudentDocument.requested_at.desc()).all()
+        # Order by created date
+        requests = query.order_by(DocumentRequest.created_at.desc()).all()
         
-        requests_data = []
-        for doc, scholar, user in requests:
-            doc_dict = doc.to_dict()
-            doc_dict['scholar_name'] = user.full_name
-            doc_dict['scholar_email'] = user.email
-            doc_dict['enrollment_number'] = scholar.enrollment_number
-            doc_dict['department'] = user.department
-            
-            # Add approver name if available
-            if doc.approved_by:
-                approver = User.query.get(doc.approved_by)
-                doc_dict['approved_by_name'] = approver.full_name if approver else 'Unknown'
-            
-            requests_data.append(doc_dict)
+        requests_data = [req.to_dict(include_scholar=True) for req in requests]
         
         print(f"✅ Returning {len(requests_data)} document requests")
         return jsonify(requests_data), 200
@@ -1942,7 +1974,6 @@ def get_all_document_requests():
         import traceback
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
-
 
 @bp.route('/document-requests/<int:request_id>', methods=['GET', 'OPTIONS'])
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
@@ -1976,7 +2007,6 @@ def get_document_request_details(request_id):
         print(f"❌ Error fetching document request details: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-
 @bp.route('/document-requests/<int:request_id>/approve', methods=['POST', 'OPTIONS'])
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
 @jwt_required()
@@ -1984,9 +2014,12 @@ def get_document_request_details(request_id):
 def approve_document_request(request_id):
     """Approve a document request"""
     try:
+        from app.models.document import DocumentRequest  # ✅ Import here
+        
         current_user_id = get_jwt_identity()
         
-        doc = StudentDocument.query.get(request_id)
+        # ✅ Use DocumentRequest not StudentDocument
+        doc = DocumentRequest.query.get(request_id)
         if not doc:
             return jsonify({'error': 'Document request not found'}), 404
         
@@ -1998,21 +2031,26 @@ def approve_document_request(request_id):
         doc.approved_by = current_user_id
         doc.approved_at = datetime.now()
         if remarks:
-            doc.remarks = remarks
+            doc.admin_remarks = remarks  # ✅ Use admin_remarks
         
         db.session.commit()
         
-        # Create notification for scholar
-        scholar = Scholar.query.get(doc.scholar_id)
-        notification = Notification(
-            user_id=scholar.user_id,
-            title='Document Request Approved',
-            message=f'Your {doc.document_type} request has been approved. The document will be ready soon.',
-            notification_type='document_approved',
-            is_read=False
-        )
-        db.session.add(notification)
-        db.session.commit()
+        # Create notification for scholar (optional)
+        try:
+            from app.models.notification import Notification
+            scholar = Scholar.query.get(doc.scholar_id)
+            if scholar:
+                notification = Notification(
+                    user_id=scholar.user_id,
+                    title='Document Request Approved',
+                    message=f'Your {doc.document_type} request has been approved. The document will be ready soon.',
+                    notification_type='document_approved',
+                    is_read=False
+                )
+                db.session.add(notification)
+                db.session.commit()
+        except Exception as e:
+            print(f"⚠️ Could not create notification: {str(e)}")
         
         print(f"✅ Document request {request_id} approved by user {current_user_id}")
         return jsonify({
@@ -2023,8 +2061,9 @@ def approve_document_request(request_id):
     except Exception as e:
         db.session.rollback()
         print(f"❌ Error approving document request: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
-
 
 @bp.route('/document-requests/<int:request_id>/reject', methods=['POST', 'OPTIONS'])
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
@@ -2033,9 +2072,12 @@ def approve_document_request(request_id):
 def reject_document_request(request_id):
     """Reject a document request"""
     try:
+        from app.models.document import DocumentRequest  # ✅ Import here
+        
         current_user_id = get_jwt_identity()
         
-        doc = StudentDocument.query.get(request_id)
+        # ✅ Use DocumentRequest not StudentDocument
+        doc = DocumentRequest.query.get(request_id)
         if not doc:
             return jsonify({'error': 'Document request not found'}), 404
         
@@ -2049,21 +2091,26 @@ def reject_document_request(request_id):
         doc.status = 'rejected'
         doc.approved_by = current_user_id
         doc.approved_at = datetime.now()
-        doc.remarks = remarks
+        doc.admin_remarks = remarks  # ✅ Use admin_remarks
         
         db.session.commit()
         
-        # Create notification for scholar
-        scholar = Scholar.query.get(doc.scholar_id)
-        notification = Notification(
-            user_id=scholar.user_id,
-            title='Document Request Rejected',
-            message=f'Your {doc.document_type} request has been rejected. Reason: {remarks}',
-            notification_type='document_rejected',
-            is_read=False
-        )
-        db.session.add(notification)
-        db.session.commit()
+        # Create notification for scholar (optional)
+        try:
+            from app.models.notification import Notification
+            scholar = Scholar.query.get(doc.scholar_id)
+            if scholar:
+                notification = Notification(
+                    user_id=scholar.user_id,
+                    title='Document Request Rejected',
+                    message=f'Your {doc.document_type} request has been rejected. Reason: {remarks}',
+                    notification_type='document_rejected',
+                    is_read=False
+                )
+                db.session.add(notification)
+                db.session.commit()
+        except Exception as e:
+            print(f"⚠️ Could not create notification: {str(e)}")
         
         print(f"✅ Document request {request_id} rejected by user {current_user_id}")
         return jsonify({
@@ -2074,9 +2121,50 @@ def reject_document_request(request_id):
     except Exception as e:
         db.session.rollback()
         print(f"❌ Error rejecting document request: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
-
+#     """Mark document as ready for download"""
+#     try:
+#         doc = StudentDocument.query.get(request_id)
+#         if not doc:
+#             return jsonify({'error': 'Document request not found'}), 404
+        
+#         data = request.get_json()
+#         file_path = data.get('file_path')
+        
+#         if not file_path:
+#             return jsonify({'error': 'File path is required'}), 400
+        
+#         # Update document status
+#         doc.status = 'ready'
+#         doc.file_path = file_path
+        
+#         db.session.commit()
+        
+#         # Create notification for scholar
+#         scholar = Scholar.query.get(doc.scholar_id)
+#         notification = Notification(
+#             user_id=scholar.user_id,
+#             title='Document Ready',
+#             message=f'Your {doc.document_type} is ready for download.',
+#             notification_type='document_ready',
+#             is_read=False
+#         )
+#         db.session.add(notification)
+#         db.session.commit()
+        
+#         print(f"✅ Document request {request_id} marked as ready")
+#         return jsonify({
+#             'message': 'Document marked as ready successfully',
+#             'document': doc.to_dict()
+#         }), 200
+        
+#     except Exception as e:
+#         db.session.rollback()
+#         print(f"❌ Error marking document as ready: {str(e)}")
+#         return jsonify({'error': str(e)}), 500
 @bp.route('/document-requests/<int:request_id>/mark-ready', methods=['POST', 'OPTIONS'])
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
 @jwt_required()
@@ -2084,7 +2172,10 @@ def reject_document_request(request_id):
 def mark_document_ready(request_id):
     """Mark document as ready for download"""
     try:
-        doc = StudentDocument.query.get(request_id)
+        from app.models.document import DocumentRequest  # ✅ Import here
+        
+        # ✅ Use DocumentRequest not StudentDocument
+        doc = DocumentRequest.query.get(request_id)
         if not doc:
             return jsonify({'error': 'Document request not found'}), 404
         
@@ -2100,17 +2191,22 @@ def mark_document_ready(request_id):
         
         db.session.commit()
         
-        # Create notification for scholar
-        scholar = Scholar.query.get(doc.scholar_id)
-        notification = Notification(
-            user_id=scholar.user_id,
-            title='Document Ready',
-            message=f'Your {doc.document_type} is ready for download.',
-            notification_type='document_ready',
-            is_read=False
-        )
-        db.session.add(notification)
-        db.session.commit()
+        # Create notification for scholar (optional)
+        try:
+            from app.models.notification import Notification
+            scholar = Scholar.query.get(doc.scholar_id)
+            if scholar:
+                notification = Notification(
+                    user_id=scholar.user_id,
+                    title='Document Ready',
+                    message=f'Your {doc.document_type} is ready for download.',
+                    notification_type='document_ready',
+                    is_read=False
+                )
+                db.session.add(notification)
+                db.session.commit()
+        except Exception as e:
+            print(f"⚠️ Could not create notification: {str(e)}")
         
         print(f"✅ Document request {request_id} marked as ready")
         return jsonify({
@@ -2121,9 +2217,39 @@ def mark_document_ready(request_id):
     except Exception as e:
         db.session.rollback()
         print(f"❌ Error marking document as ready: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
-
+# @bp.route('/document-requests/stats', methods=['GET', 'OPTIONS'])
+# @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+# @jwt_required()
+# @role_required(['admin'])
+# def get_document_requests_stats():
+#     """Get statistics for document requests"""
+#     try:
+#         total = StudentDocument.query.count()
+#         pending = StudentDocument.query.filter_by(status='pending').count()
+#         approved = StudentDocument.query.filter_by(status='approved').count()
+#         ready = StudentDocument.query.filter_by(status='ready').count()
+#         rejected = StudentDocument.query.filter_by(status='rejected').count()
+#         completed = StudentDocument.query.filter_by(status='completed').count()
+        
+#         stats = {
+#             'total': total,
+#             'pending': pending,
+#             'approved': approved,
+#             'ready': ready,
+#             'rejected': rejected,
+#             'completed': completed
+#         }
+        
+#         return jsonify(stats), 200
+        
+#     except Exception as e:
+#         print(f"❌ Error fetching document stats: {str(e)}")
+#         return jsonify({'error': str(e)}), 500
+    
 @bp.route('/document-requests/stats', methods=['GET', 'OPTIONS'])
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
 @jwt_required()
@@ -2131,12 +2257,14 @@ def mark_document_ready(request_id):
 def get_document_requests_stats():
     """Get statistics for document requests"""
     try:
-        total = StudentDocument.query.count()
-        pending = StudentDocument.query.filter_by(status='pending').count()
-        approved = StudentDocument.query.filter_by(status='approved').count()
-        ready = StudentDocument.query.filter_by(status='ready').count()
-        rejected = StudentDocument.query.filter_by(status='rejected').count()
-        completed = StudentDocument.query.filter_by(status='completed').count()
+        from app.models.document import DocumentRequest  # ✅ Import here
+        
+        total = DocumentRequest.query.count()
+        pending = DocumentRequest.query.filter_by(status='pending').count()
+        approved = DocumentRequest.query.filter_by(status='approved').count()
+        ready = DocumentRequest.query.filter_by(status='ready').count()
+        rejected = DocumentRequest.query.filter_by(status='rejected').count()
+        completed = DocumentRequest.query.filter_by(status='completed').count()
         
         stats = {
             'total': total,
@@ -2151,8 +2279,10 @@ def get_document_requests_stats():
         
     except Exception as e:
         print(f"❌ Error fetching document stats: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
-    
+
 # ============================================
 # ADD THESE ROUTES TO admin.py
 # ADD AFTER EXISTING ROUTES
@@ -2370,6 +2500,90 @@ def cleanup_old_meetings():
         print(f"❌ Error cleaning up meetings: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
+# @bp.route('/travel-grants', methods=['GET'])
+# @jwt_required()
+# def get_all_travel_grants():
+#     try:
+#         current_user_id = get_jwt_identity()
+#         user = User.query.get(current_user_id)
+        
+#         if not user or user.role != 'admin':
+#             return jsonify({'error': 'Unauthorized'}), 403
+        
+#         grants = TravelGrant.query.order_by(TravelGrant.created_at.desc()).all()
+        
+#         return jsonify({
+#             'grants': [g.to_dict(include_scholar=True) for g in grants],
+#             'stats': {
+#                 'total': len(grants),
+#                 'pending': len([g for g in grants if g.status == 'pending']),
+#                 'approved': len([g for g in grants if g.status == 'approved']),
+#                 'rejected': len([g for g in grants if g.status == 'rejected'])
+#             }
+#         }), 200
+#     except Exception as e:
+#         print(f"❌ Get grants error: {str(e)}")
+#         return jsonify({'error': str(e)}), 500
+    
+# ============================================
+# LEAVE APPLICATIONS MANAGEMENT
+# ============================================
+
+@bp.route('/leave-applications', methods=['GET'])
+@jwt_required()
+def get_all_leave_applications():
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'admin':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        status = request.args.get('status', 'all')
+        
+        query = LeaveApplication.query
+        
+        if status != 'all':
+            query = query.filter_by(status=status)
+        
+        leaves = query.order_by(LeaveApplication.created_at.desc()).all()
+        
+        return jsonify({
+            'leaves': [leave.to_dict(include_scholar=True) for leave in leaves]
+        }), 200
+    except Exception as e:
+        print(f"❌ Get leave applications error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/leave-applications/stats', methods=['GET'])
+@jwt_required()
+def get_leave_stats():
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'admin':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        total = LeaveApplication.query.count()
+        pending = LeaveApplication.query.filter_by(status='pending').count()
+        approved = LeaveApplication.query.filter_by(status='approved').count()
+        rejected = LeaveApplication.query.filter_by(status='rejected').count()
+        
+        return jsonify({
+            'total': total,
+            'pending': pending,
+            'approved': approved,
+            'rejected': rejected
+        }), 200
+    except Exception as e:
+        print(f"❌ Get leave stats error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    
+# ============================================
+# TRAVEL GRANTS MANAGEMENT
+# ============================================
+
 @bp.route('/travel-grants', methods=['GET'])
 @jwt_required()
 def get_all_travel_grants():
@@ -2380,17 +2594,43 @@ def get_all_travel_grants():
         if not user or user.role != 'admin':
             return jsonify({'error': 'Unauthorized'}), 403
         
-        grants = TravelGrant.query.order_by(TravelGrant.created_at.desc()).all()
+        status = request.args.get('status', 'all')
+        
+        query = TravelGrant.query
+        
+        if status != 'all':
+            query = query.filter_by(status=status)
+        
+        grants = query.order_by(TravelGrant.created_at.desc()).all()
         
         return jsonify({
-            'grants': [g.to_dict(include_scholar=True) for g in grants],
-            'stats': {
-                'total': len(grants),
-                'pending': len([g for g in grants if g.status == 'pending']),
-                'approved': len([g for g in grants if g.status == 'approved']),
-                'rejected': len([g for g in grants if g.status == 'rejected'])
-            }
+            'grants': [grant.to_dict(include_scholar=True) for grant in grants]
         }), 200
     except Exception as e:
-        print(f"❌ Get grants error: {str(e)}")
+        print(f"❌ Get travel grants error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/travel-grants/stats', methods=['GET'])
+@jwt_required()
+def get_travel_grant_stats():
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'admin':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        total = TravelGrant.query.count()
+        pending = TravelGrant.query.filter_by(status='pending').count()
+        approved = TravelGrant.query.filter_by(status='approved').count()
+        rejected = TravelGrant.query.filter_by(status='rejected').count()
+        
+        return jsonify({
+            'total': total,
+            'pending': pending,
+            'approved': approved,
+            'rejected': rejected
+        }), 200
+    except Exception as e:
+        print(f"❌ Get travel grant stats error: {str(e)}")
         return jsonify({'error': str(e)}), 500

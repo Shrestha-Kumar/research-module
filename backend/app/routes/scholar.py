@@ -423,9 +423,9 @@ def get_leave_applications():
         print(f"âŒ Get leaves error: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-@bp.route('/document-requests', methods=['GET'])
+@bp.route('/leave/<int:leave_id>', methods=['DELETE'])
 @jwt_required()
-def get_document_requests():
+def cancel_leave(leave_id):
     try:
         current_user_id = get_jwt_identity()
         user = User.query.get(current_user_id)
@@ -437,19 +437,150 @@ def get_document_requests():
         if not scholar:
             return jsonify({'error': 'Scholar profile not found'}), 404
         
-        requests = DocumentRequest.query.filter_by(scholar_id=scholar.id).order_by(DocumentRequest.created_at.desc()).all()
+        leave = LeaveApplication.query.get(leave_id)
+        if not leave:
+            return jsonify({'error': 'Leave application not found'}), 404
         
+        if leave.scholar_id != scholar.id:
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        if leave.status != 'pending':
+            return jsonify({'error': 'Can only cancel pending applications'}), 400
+        
+        db.session.delete(leave)
+        db.session.commit()
+        
+        return jsonify({'message': 'Leave application cancelled successfully'}), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Cancel leave error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/leave/<int:leave_id>', methods=['PUT'])
+@jwt_required()
+def update_leave(leave_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'scholar':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        scholar = Scholar.query.filter_by(user_id=current_user_id).first()
+        if not scholar:
+            return jsonify({'error': 'Scholar profile not found'}), 404
+        
+        leave = LeaveApplication.query.get(leave_id)
+        if not leave:
+            return jsonify({'error': 'Leave application not found'}), 404
+        
+        if leave.scholar_id != scholar.id:
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        if leave.status != 'pending':
+            return jsonify({'error': 'Can only edit pending applications'}), 400
+        
+        data = request.get_json()
+        
+        # Update fields
+        if 'leave_type' in data:
+            leave.leave_type = data['leave_type']
+        if 'start_date' in data:
+            leave.start_date = datetime.strptime(data['start_date'], '%Y-%m-%d').date()
+        if 'end_date' in data:
+            leave.end_date = datetime.strptime(data['end_date'], '%Y-%m-%d').date()
+        if 'reason' in data:
+            leave.reason = data['reason']
+        if 'address_during_leave' in data:
+            leave.address_during_leave = data['address_during_leave']
+        if 'emergency_contact' in data:
+            leave.emergency_contact = data['emergency_contact']
+        
+        leave.updated_at = datetime.utcnow()
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Leave application updated successfully',
+            'leave': leave.to_dict()
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Update leave error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/document-requests', methods=['GET'])
+@jwt_required()
+def get_document_requests():
+    try:
+        from app.models.document import DocumentRequest  # ✅ Import
+        
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'scholar':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        scholar = Scholar.query.filter_by(user_id=current_user_id).first()
+        if not scholar:
+            return jsonify({'error': 'Scholar profile not found'}), 404
+        
+        # Use DocumentRequest model
+        requests = DocumentRequest.query.filter_by(
+            scholar_id=scholar.id
+        ).order_by(DocumentRequest.created_at.desc()).all()
+        
+        # ✅ Return as array with key 'document_requests'
         return jsonify({
             'document_requests': [r.to_dict() for r in requests]
         }), 200
     except Exception as e:
-        print(f"âŒ Get document requests error: {str(e)}")
+        print(f"❌ Get document requests error: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
+#     try:
+#         current_user_id = get_jwt_identity()
+#         user = User.query.get(current_user_id)
+        
+#         if not user or user.role != 'scholar':
+#             return jsonify({'error': 'Unauthorized'}), 403
+        
+#         scholar = Scholar.query.filter_by(user_id=current_user_id).first()
+#         if not scholar:
+#             return jsonify({'error': 'Scholar profile not found'}), 404
+        
+#         data = request.get_json()
+        
+#         if 'document_type' not in data:
+#             return jsonify({'error': 'Missing document_type'}), 400
+        
+#         doc_request = DocumentRequest(
+#             scholar_id=scholar.id,
+#             document_type=data['document_type'],
+#             purpose=data.get('purpose', ''),
+#             status='pending'
+#         )
+        
+#         db.session.add(doc_request)
+#         db.session.commit()
+        
+#         print(f"âœ… Document request created: {doc_request.id}")
+        
+#         return jsonify({
+#             'message': 'Document request submitted successfully',
+#             'request': doc_request.to_dict()
+#         }), 201
+#     except Exception as e:
+#         db.session.rollback()
+#         print(f"âŒ Request document error: {str(e)}")
+#         return jsonify({'error': str(e)}), 500
 @bp.route('/document-request', methods=['POST'])
 @jwt_required()
 def request_document():
     try:
+        from app.models.document import DocumentRequest  # ✅ Import
+        
         current_user_id = get_jwt_identity()
         user = User.query.get(current_user_id)
         
@@ -465,6 +596,7 @@ def request_document():
         if 'document_type' not in data:
             return jsonify({'error': 'Missing document_type'}), 400
         
+        # Use DocumentRequest model
         doc_request = DocumentRequest(
             scholar_id=scholar.id,
             document_type=data['document_type'],
@@ -475,7 +607,7 @@ def request_document():
         db.session.add(doc_request)
         db.session.commit()
         
-        print(f"âœ… Document request created: {doc_request.id}")
+        print(f"✅ Document request created: {doc_request.id}")
         
         return jsonify({
             'message': 'Document request submitted successfully',
@@ -483,6 +615,7 @@ def request_document():
         }), 201
     except Exception as e:
         db.session.rollback()
-        print(f"âŒ Request document error: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-    
+        print(f"❌ Request document error: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500   

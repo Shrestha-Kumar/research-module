@@ -1092,8 +1092,6 @@ function Meetings() {
 //   );
 // }
 
-// Replace the LeaveApplication component in your Scholar Dashboard.jsx with this complete version
-
 function LeaveApplication() {
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1173,6 +1171,21 @@ function LeaveApplication() {
     }
   };
 
+  // ✅ NEW - Cancel leave application
+  const handleCancelLeave = async (leaveId) => {
+    if (!window.confirm('Are you sure you want to cancel this leave application?')) {
+      return;
+    }
+
+    try {
+      await scholarService.cancelLeave(leaveId);
+      toast.success('Leave application cancelled successfully');
+      fetchLeaves();
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Failed to cancel leave application');
+    }
+  };
+
   if (loading) {
     return (
       <div className="text-center py-12">
@@ -1209,24 +1222,30 @@ function LeaveApplication() {
       {/* Leave Balance Summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="card bg-blue-50 border-l-4 border-blue-500">
-          <p className="text-sm text-gray-600 mb-1">Casual Leave</p>
-          <p className="text-2xl font-bold text-blue-600">12 days</p>
-          <p className="text-xs text-gray-500 mt-1">Available</p>
+          <p className="text-sm text-gray-600 mb-1">Total Applications</p>
+          <p className="text-2xl font-bold text-blue-600">{leaves.length}</p>
+          <p className="text-xs text-gray-500 mt-1">This year</p>
         </div>
-        <div className="card bg-red-50 border-l-4 border-red-500">
-          <p className="text-sm text-gray-600 mb-1">Medical Leave</p>
-          <p className="text-2xl font-bold text-red-600">15 days</p>
-          <p className="text-xs text-gray-500 mt-1">Available</p>
-        </div>
-        <div className="card bg-purple-50 border-l-4 border-purple-500">
-          <p className="text-sm text-gray-600 mb-1">Academic Leave</p>
-          <p className="text-2xl font-bold text-purple-600">10 days</p>
-          <p className="text-xs text-gray-500 mt-1">Available</p>
+        <div className="card bg-yellow-50 border-l-4 border-yellow-500">
+          <p className="text-sm text-gray-600 mb-1">Pending</p>
+          <p className="text-2xl font-bold text-yellow-600">
+            {leaves.filter(l => l.status === 'pending').length}
+          </p>
+          <p className="text-xs text-gray-500 mt-1">Awaiting approval</p>
         </div>
         <div className="card bg-green-50 border-l-4 border-green-500">
-          <p className="text-sm text-gray-600 mb-1">Total Used</p>
-          <p className="text-2xl font-bold text-green-600">{leaves.length}</p>
-          <p className="text-xs text-gray-500 mt-1">This year</p>
+          <p className="text-sm text-gray-600 mb-1">Approved</p>
+          <p className="text-2xl font-bold text-green-600">
+            {leaves.filter(l => l.status === 'approved').length}
+          </p>
+          <p className="text-xs text-gray-500 mt-1">Granted</p>
+        </div>
+        <div className="card bg-red-50 border-l-4 border-red-500">
+          <p className="text-sm text-gray-600 mb-1">Rejected</p>
+          <p className="text-2xl font-bold text-red-600">
+            {leaves.filter(l => l.status === 'rejected').length}
+          </p>
+          <p className="text-xs text-gray-500 mt-1">Denied</p>
         </div>
       </div>
 
@@ -1282,7 +1301,7 @@ function LeaveApplication() {
                         </div>
                         {leave.days && (
                           <div className="flex items-center gap-1">
-                            <span className="font-medium">{leave.days} days</span>
+                            <span className="font-medium">{leave.days} day{leave.days !== 1 ? 's' : ''}</span>
                           </div>
                         )}
                       </div>
@@ -1295,19 +1314,43 @@ function LeaveApplication() {
                       )}
 
                       {leave.remarks && (
-                        <div className="bg-blue-50 border-l-4 border-blue-500 p-3">
-                          <p className="text-sm font-medium text-blue-900 mb-1">Admin Remarks:</p>
-                          <p className="text-sm text-blue-800">{leave.remarks}</p>
+                        <div className={`border-l-4 p-3 ${
+                          leave.status === 'approved' 
+                            ? 'bg-green-50 border-green-500' 
+                            : 'bg-red-50 border-red-500'
+                        }`}>
+                          <p className={`text-sm font-medium mb-1 ${
+                            leave.status === 'approved' ? 'text-green-900' : 'text-red-900'
+                          }`}>
+                            {leave.status === 'approved' ? 'Approval' : 'Rejection'} Remarks:
+                          </p>
+                          <p className={`text-sm ${
+                            leave.status === 'approved' ? 'text-green-800' : 'text-red-800'
+                          }`}>
+                            {leave.remarks}
+                          </p>
                         </div>
+                      )}
+
+                      {leave.approver_name && (
+                        <p className="text-xs text-gray-500 mt-2">
+                          Processed by: {leave.approver_name}
+                        </p>
                       )}
                     </div>
                   </div>
 
+                  {/* ✅ UPDATED - Added Cancel button for pending leaves */}
                   <div className="flex gap-2 ml-4">
-                    <button className="btn-secondary text-xs py-2 px-4 flex items-center gap-1">
-                      <Eye className="w-4 h-4" />
-                      View
-                    </button>
+                    {leave.status === 'pending' && (
+                      <button
+                        onClick={() => handleCancelLeave(leave.id)}
+                        className="btn-danger text-xs py-2 px-4 flex items-center gap-1 bg-red-50 text-red-600 hover:bg-red-100"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

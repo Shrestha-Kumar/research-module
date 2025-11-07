@@ -7,10 +7,12 @@ import {
   GraduationCap, Users, FileText, Calendar, Bell, LogOut, Menu, X,
   TrendingUp, Clock, CheckCircle, AlertCircle, BarChart3, Settings as SettingsIcon,
   Shield, Download, Search, Filter, Plus, Edit, Trash2, UserPlus,
-  UserCheck, Eye, Mail, Phone, Award, BookOpen, Activity, MapPin
+  UserCheck, Eye, Mail, Phone, Award, BookOpen, Activity, MapPin, Briefcase
 } from 'lucide-react';
 import Settings from './Settings';
 import DocumentRequests from './DocumentRequests';
+import LeaveApplications from './LeaveApplications';
+import TravelGrants from './TravelGrants';
 
 // Dashboard Home Component
 // Dashboard Home Component
@@ -2747,6 +2749,8 @@ export default function AdminDashboard() {
     { path: '/admin/guides', icon: <Users />, label: 'Guides' },
     { path: '/admin/submissions', icon: <FileText />, label: 'Submissions' },
     { path: '/admin/analytics', icon: <TrendingUp />, label: 'Analytics' },
+    { path: '/admin/leave-applications', icon: <Calendar />, label: 'Leave Applications' },
+    { path: '/admin/travel-grants', icon: <Briefcase />, label: 'Travel Grants' }, // ✅ ADD THIS  
     { path: '/admin/settings', icon: <SettingsIcon />, label: 'Settings' },
     { path: '/admin/document-requests', icon: <FileText />, label: 'Document Requests' },
   ];
@@ -2827,9 +2831,11 @@ export default function AdminDashboard() {
         <main className="flex-1 p-6 lg:p-8">
           <Routes>
             <Route path="/" element={<DashboardHome dashboardData={dashboardData} />} />
+            <Route path="/travel-grants" element={<TravelGrants />} /> {/* ✅ ADD THIS */}  
             <Route path="/scholars" element={<ScholarsManagement />} />
             <Route path="/guides" element={<Guides />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/leave-applications" element={<LeaveApplications />} /> {/* ✅ ADD THIS */}
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/submissions" element={<SubmissionsManagement />} />
             <Route path="/document-requests" element={<DocumentRequests />} />

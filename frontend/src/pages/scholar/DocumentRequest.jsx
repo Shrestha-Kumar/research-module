@@ -22,11 +22,17 @@ export default function DocumentRequest() {
   const fetchDocumentRequests = async () => {
     try {
       setLoading(true);
-      const data = await scholarService.getDocumentRequests();
-      setRequests(data);
+      const response = await scholarService.getDocumentRequests();
+      
+      // ✅ FIX: Handle both array and object responses
+      const requestsData = response.document_requests || response.requests || response || [];
+      
+      // ✅ Make sure it's an array
+      setRequests(Array.isArray(requestsData) ? requestsData : []);
     } catch (error) {
       console.error('Error fetching document requests:', error);
       toast.error('Failed to load document requests');
+      setRequests([]); // ✅ Set empty array on error
     } finally {
       setLoading(false);
     }
@@ -78,7 +84,10 @@ export default function DocumentRequest() {
     return types[type] || type;
   };
 
-  if (loading && requests.length === 0) {
+  // ✅ Safe array filtering
+  const safeRequests = Array.isArray(requests) ? requests : [];
+
+  if (loading && safeRequests.length === 0) {
     return (
       <div className="text-center py-12">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
@@ -114,7 +123,7 @@ export default function DocumentRequest() {
             <div>
               <p className="text-sm text-gray-600">Pending</p>
               <p className="text-2xl font-bold text-gray-900">
-                {requests.filter(r => r.status === 'pending').length}
+                {safeRequests.filter(r => r.status === 'pending').length}
               </p>
             </div>
           </div>
@@ -128,7 +137,7 @@ export default function DocumentRequest() {
             <div>
               <p className="text-sm text-gray-600">Approved</p>
               <p className="text-2xl font-bold text-gray-900">
-                {requests.filter(r => r.status === 'approved').length}
+                {safeRequests.filter(r => r.status === 'approved').length}
               </p>
             </div>
           </div>
@@ -142,7 +151,7 @@ export default function DocumentRequest() {
             <div>
               <p className="text-sm text-gray-600">Ready</p>
               <p className="text-2xl font-bold text-gray-900">
-                {requests.filter(r => r.status === 'ready').length}
+                {safeRequests.filter(r => r.status === 'ready').length}
               </p>
             </div>
           </div>
@@ -155,14 +164,14 @@ export default function DocumentRequest() {
             </div>
             <div>
               <p className="text-sm text-gray-600">Total</p>
-              <p className="text-2xl font-bold text-gray-900">{requests.length}</p>
+              <p className="text-2xl font-bold text-gray-900">{safeRequests.length}</p>
             </div>
           </div>
         </div>
       </div>
 
       {/* Requests List */}
-      {requests.length === 0 ? (
+      {safeRequests.length === 0 ? (
         <div className="card text-center py-12">
           <FileText className="w-16 h-16 mx-auto text-gray-300 mb-4" />
           <h3 className="text-lg font-semibold text-gray-900 mb-2">No document requests yet</h3>
@@ -176,41 +185,50 @@ export default function DocumentRequest() {
           </button>
         </div>
       ) : (
-        <div className="card">
+        <div className="card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Document Type</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Purpose</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Requested On</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Document Type
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Purpose
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Requested On
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
-                {requests.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
-                          <FileText className="w-5 h-5 text-indigo-600" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-gray-900">{getDocumentTypeName(doc.document_type)}</p>
-                          <p className="text-sm text-gray-500">ID: {doc.id}</p>
-                        </div>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {safeRequests.map((doc) => (
+                  <tr key={doc.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <FileText className="w-5 h-5 text-indigo-600 mr-2" />
+                        <span className="font-medium text-gray-900">
+                          {getDocumentTypeName(doc.document_type)}
+                        </span>
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <p className="text-sm text-gray-900 line-clamp-2">{doc.purpose}</p>
+                      <p className="text-sm text-gray-600 truncate max-w-xs">
+                        {doc.purpose}
+                      </p>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
-                      {new Date(doc.requested_at).toLocaleDateString('en-US', {
+                      {doc.created_at ? new Date(doc.created_at).toLocaleDateString('en-US', {
                         year: 'numeric',
                         month: 'short',
                         day: 'numeric'
-                      })}
+                      }) : 'N/A'}
                     </td>
                     <td className="px-6 py-4">
                       {getStatusBadge(doc.status)}
@@ -342,7 +360,7 @@ export default function DocumentRequest() {
                 <div>
                   <p className="text-sm text-gray-500">Requested On</p>
                   <p className="font-medium text-gray-900">
-                    {new Date(selectedDocument.requested_at).toLocaleString()}
+                    {selectedDocument.created_at ? new Date(selectedDocument.created_at).toLocaleString() : 'N/A'}
                   </p>
                 </div>
                 {selectedDocument.approved_at && (

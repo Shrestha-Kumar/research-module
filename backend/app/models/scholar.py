@@ -29,7 +29,7 @@ class Scholar(db.Model):
     exams = db.relationship('Exam', backref='scholar', cascade='all, delete-orphan')
     travel_grants = db.relationship('TravelGrant', back_populates='scholar', cascade='all, delete-orphan')
     thesis_submissions = db.relationship('ThesisSubmission', backref='scholar', cascade='all, delete-orphan')
-    leave_applications = db.relationship('LeaveApplication', backref='scholar', cascade='all, delete-orphan')
+    leave_applications = db.relationship('LeaveApplication', back_populates='scholar', lazy='dynamic')
     documents = db.relationship('StudentDocument', backref='scholar', cascade='all, delete-orphan')
     
     def to_dict(self):

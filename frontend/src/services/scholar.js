@@ -104,6 +104,10 @@ cancelTravelGrant: async (grantId) => {
   }
 },
 
+  // ============================================
+  // LEAVE APPLICATIONS
+  // ============================================
+
   // Apply for leave
   applyLeave: async (leaveData) => {
     try {
@@ -122,6 +126,28 @@ cancelTravelGrant: async (grantId) => {
       return response.data;
     } catch (error) {
       console.error('Error fetching leave applications:', error);
+      throw error;
+    }
+  },
+
+  // Cancel leave application
+  cancelLeave: async (leaveId) => {
+    try {
+      const response = await api.delete(`/scholar/leave/${leaveId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Error cancelling leave:', error);
+      throw error;
+    }
+  },
+
+  // Update leave application
+  updateLeave: async (leaveId, leaveData) => {
+    try {
+      const response = await api.put(`/scholar/leave/${leaveId}`, leaveData);
+      return response.data;
+    } catch (error) {
+      console.error('Error updating leave:', error);
       throw error;
     }
   },

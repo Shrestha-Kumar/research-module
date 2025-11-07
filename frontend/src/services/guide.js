@@ -201,41 +201,108 @@ export const guideService = {
 // TRAVEL GRANTS
 // ============================================
 
+// getTravelGrants: async () => {
+//   try {
+//     console.log('✈️ Fetching travel grants...');
+//     const response = await api.get('/guide/travel-grants');
+//     console.log('✅ Grants data:', response.data);
+//     return response.data;
+//   } catch (error) {
+//     console.error('❌ Get grants error:', error.response?.data);
+//     throw error;
+//   }
+// },
+
+// approveTravelGrant: async (grantId) => {
+//   try {
+//     console.log(`✅ Approving grant ${grantId}...`);
+//     const response = await api.post(`/guide/travel-grants/${grantId}/approve`);
+//     console.log('✅ Grant approved:', response.data);
+//     return response.data;
+//   } catch (error) {
+//     console.error('❌ Approve grant error:', error.response?.data);
+//     throw error;
+//   }
+// },
+
+// rejectTravelGrant: async (grantId, reason) => {
+//   try {
+//     console.log(`❌ Rejecting grant ${grantId}...`);
+//     const response = await api.post(`/guide/travel-grants/${grantId}/reject`, { reason });
+//     console.log('✅ Grant rejected:', response.data);
+//     return response.data;
+//   } catch (error) {
+//     console.error('❌ Reject grant error:', error.response?.data);
+//     throw error;
+//   }
+// },
+// ============================================
+// TRAVEL GRANTS REVIEW
+// ============================================
+
 getTravelGrants: async () => {
   try {
-    console.log('✈️ Fetching travel grants...');
     const response = await api.get('/guide/travel-grants');
-    console.log('✅ Grants data:', response.data);
     return response.data;
   } catch (error) {
-    console.error('❌ Get grants error:', error.response?.data);
+    console.error('Error fetching travel grants:', error);
     throw error;
   }
 },
 
-approveTravelGrant: async (grantId) => {
+approveTravelGrant: async (grantId, remarks = '') => {
   try {
-    console.log(`✅ Approving grant ${grantId}...`);
-    const response = await api.post(`/guide/travel-grants/${grantId}/approve`);
-    console.log('✅ Grant approved:', response.data);
+    const response = await api.post(`/guide/travel-grants/${grantId}/approve`, { remarks });
     return response.data;
   } catch (error) {
-    console.error('❌ Approve grant error:', error.response?.data);
+    console.error('Error approving grant:', error);
     throw error;
   }
 },
 
 rejectTravelGrant: async (grantId, reason) => {
   try {
-    console.log(`❌ Rejecting grant ${grantId}...`);
     const response = await api.post(`/guide/travel-grants/${grantId}/reject`, { reason });
-    console.log('✅ Grant rejected:', response.data);
     return response.data;
   } catch (error) {
-    console.error('❌ Reject grant error:', error.response?.data);
+    console.error('Error rejecting grant:', error);
     throw error;
   }
 },
+
+// ============================================
+  // LEAVE APPLICATIONS MANAGEMENT
+  // ============================================
+
+  getLeaveApplications: async () => {
+    try {
+      const response = await api.get('/guide/leave-applications');
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching leave applications:', error);
+      throw error;
+    }
+  },
+
+  approveLeave: async (leaveId, remarks = '') => {
+    try {
+      const response = await api.post(`/guide/leave-applications/${leaveId}/approve`, { remarks });
+      return response.data;
+    } catch (error) {
+      console.error('Error approving leave:', error);
+      throw error;
+    }
+  },
+
+  rejectLeave: async (leaveId, remarks) => {
+    try {
+      const response = await api.post(`/guide/leave-applications/${leaveId}/reject`, { remarks });
+      return response.data;
+    } catch (error) {
+      console.error('Error rejecting leave:', error);
+      throw error;
+    }
+  },
 
 };
 
