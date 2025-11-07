@@ -65,16 +65,44 @@ export const scholarService = {
     }
   },
 
-  // Get travel grants
-  getTravelGrants: async () => {
-    try {
-      const response = await api.get('/scholar/travel-grants');
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching travel grants:', error);
-      throw error;
-    }
-  },
+// Get travel grants
+getTravelGrants: async () => {
+  try {
+    console.log('✈️ Fetching travel grants...');
+    const response = await api.get('/scholar/travel-grants');
+    console.log('✅ Grants data:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Get grants error:', error.response?.data);
+    throw error;
+  }
+},
+
+// Apply for travel grant
+applyTravelGrant: async (grantData) => {
+  try {
+    console.log('📝 Applying for travel grant:', grantData);
+    const response = await api.post('/scholar/travel-grant', grantData);
+    console.log('✅ Grant applied:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Apply grant error:', error.response?.data);
+    throw error;
+  }
+},
+
+// Cancel travel grant
+cancelTravelGrant: async (grantId) => {
+  try {
+    console.log(`🗑️ Cancelling grant ${grantId}...`);
+    const response = await api.delete(`/scholar/travel-grants/${grantId}`);
+    console.log('✅ Grant cancelled:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Cancel grant error:', error.response?.data);
+    throw error;
+  }
+},
 
   // Apply for leave
   applyLeave: async (leaveData) => {
@@ -120,6 +148,10 @@ export const scholarService = {
     }
   },
 
+  // ============================================
+  // MEETINGS - UPDATED WITH NEW FUNCTIONALITY
+  // ============================================
+
   // Get meetings
   getMeetings: async () => {
     try {
@@ -127,6 +159,28 @@ export const scholarService = {
       return response.data;
     } catch (error) {
       console.error('Error fetching meetings:', error);
+      throw error;
+    }
+  },
+
+  // ✅ NEW - Request meeting with guide
+  requestMeeting: async (meetingData) => {
+    try {
+      const response = await api.post('/scholar/meeting-request', meetingData);
+      return response.data;
+    } catch (error) {
+      console.error('Error requesting meeting:', error);
+      throw error;
+    }
+  },
+
+  // ✅ NEW - Delete meeting
+  deleteMeeting: async (meetingId) => {
+    try {
+      const response = await api.delete(`/scholar/meetings/${meetingId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Error deleting meeting:', error);
       throw error;
     }
   },
@@ -149,6 +203,17 @@ export const scholarService = {
       return response.data;
     } catch (error) {
       console.error('Error updating milestone:', error);
+      throw error;
+    }
+  },
+
+  // Get thesis submissions
+  getThesis: async () => {
+    try {
+      const response = await api.get('/scholar/thesis');
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching thesis:', error);
       throw error;
     }
   },

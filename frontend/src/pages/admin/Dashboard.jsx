@@ -10,19 +10,31 @@ import {
   UserCheck, Eye, Mail, Phone, Award, BookOpen, Activity, MapPin
 } from 'lucide-react';
 import Settings from './Settings';
+import DocumentRequests from './DocumentRequests';
 
 // Dashboard Home Component
+// Dashboard Home Component
 function DashboardHome({ dashboardData }) {
-  if (!dashboardData) return <div>Loading...</div>;
+  if (!dashboardData) {
+    return (
+      <div className="text-center py-12">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
+        <p className="text-gray-600">Loading dashboard...</p>
+      </div>
+    );
+  }
 
-  const { stats } = dashboardData;
+  const { stats, charts, activities, upcoming_events } = dashboardData;
+
+  // Month names for chart
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
       <div className="bg-gradient-to-r from-indigo-600 to-blue-600 rounded-xl p-6 text-white">
         <h2 className="text-2xl font-bold mb-2">Admin Dashboard</h2>
-        <p className="opacity-90">Manage scholars, guides, and monitor system activity</p>
+        <p className="opacity-90">Welcome back! Here's what's happening in your research portal today.</p>
       </div>
 
       {/* Stats Grid */}
@@ -32,7 +44,9 @@ function DashboardHome({ dashboardData }) {
             <div>
               <p className="text-blue-100 text-sm mb-1">Total Scholars</p>
               <p className="text-3xl font-bold">{stats.total_scholars}</p>
-              <p className="text-blue-100 text-xs mt-2">↑ 12% from last month</p>
+              <p className="text-blue-100 text-xs mt-2">
+                {stats.active_scholars} active
+              </p>
             </div>
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center">
               <GraduationCap className="w-8 h-8" />
@@ -45,7 +59,7 @@ function DashboardHome({ dashboardData }) {
             <div>
               <p className="text-purple-100 text-sm mb-1">Total Guides</p>
               <p className="text-3xl font-bold">{stats.total_guides}</p>
-              <p className="text-purple-100 text-xs mt-2">↑ 5% from last month</p>
+              <p className="text-purple-100 text-xs mt-2">Available mentors</p>
             </div>
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center">
               <Users className="w-8 h-8" />
@@ -56,12 +70,12 @@ function DashboardHome({ dashboardData }) {
         <div className="card bg-gradient-to-br from-green-500 to-green-600 text-white">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-green-100 text-sm mb-1">Active Scholars</p>
-              <p className="text-3xl font-bold">{stats.active_scholars}</p>
-              <p className="text-green-100 text-xs mt-2">Currently enrolled</p>
+              <p className="text-green-100 text-sm mb-1">Total Submissions</p>
+              <p className="text-3xl font-bold">{stats.total_submissions}</p>
+              <p className="text-green-100 text-xs mt-2">All time</p>
             </div>
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center">
-              <CheckCircle className="w-8 h-8" />
+              <FileText className="w-8 h-8" />
             </div>
           </div>
         </div>
@@ -70,7 +84,7 @@ function DashboardHome({ dashboardData }) {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-yellow-100 text-sm mb-1">Pending Reviews</p>
-              <p className="text-3xl font-bold">{stats.pending_reviews || 24}</p>
+              <p className="text-3xl font-bold">{stats.pending_reviews}</p>
               <p className="text-yellow-100 text-xs mt-2">Requires attention</p>
             </div>
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center">
@@ -80,94 +94,269 @@ function DashboardHome({ dashboardData }) {
         </div>
       </div>
 
+      {/* Secondary Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="card">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center">
+              <Calendar className="w-6 h-6 text-indigo-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Upcoming Meetings</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.upcoming_meetings}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+              <Award className="w-6 h-6 text-purple-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Upcoming Exams</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.upcoming_exams}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+              <CheckCircle className="w-6 h-6 text-green-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Approved Leaves</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.approved_leaves}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+              <MapPin className="w-6 h-6 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Pending Grants</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.pending_grants}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Submissions Chart */}
+        {/* Monthly Submissions Chart */}
         <div className="card">
           <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-blue-600" />
             Monthly Submissions
           </h3>
           <div className="h-64 flex items-end justify-between gap-2">
-            {[45, 52, 38, 65, 58, 72, 68, 75, 82, 78, 85, 90].map((value, idx) => (
-              <div key={idx} className="flex-1 flex flex-col items-center">
-                <div
-                  className="w-full bg-gradient-to-t from-blue-500 to-blue-400 rounded-t hover:from-blue-600 hover:to-blue-500 transition-all cursor-pointer"
-                  style={{ height: `${value}%` }}
-                  title={`${value} submissions`}
-                />
-                <span className="text-xs text-gray-500 mt-2">
-                  {['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'][idx]}
-                </span>
-              </div>
-            ))}
+            {charts.monthly_submissions && charts.monthly_submissions.map((value, idx) => {
+              const maxValue = Math.max(...charts.monthly_submissions, 1);
+              const height = (value / maxValue) * 100;
+              return (
+                <div key={idx} className="flex-1 flex flex-col items-center">
+                  <div
+                    className="w-full bg-gradient-to-t from-blue-500 to-blue-400 rounded-t hover:from-blue-600 hover:to-blue-500 transition-all cursor-pointer"
+                    style={{ height: `${height}%` }}
+                    title={`${value} submissions`}
+                  />
+                  <span className="text-xs text-gray-500 mt-2">
+                    {monthNames[idx]}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {/* Department Distribution */}
         <div className="card">
           <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-            <Award className="w-5 h-5 text-purple-600" />
+            <Users className="w-5 h-5 text-purple-600" />
             Department Distribution
           </h3>
-          <div className="space-y-4">
-            {[
-              { name: 'Computer Science', count: 45, color: 'bg-blue-500' },
-              { name: 'Electrical Engineering', count: 38, color: 'bg-purple-500' },
-              { name: 'Mechanical Engineering', count: 32, color: 'bg-green-500' },
-              { name: 'Data Science', count: 28, color: 'bg-yellow-500' },
-              { name: 'Mathematics', count: 25, color: 'bg-red-500' },
-            ].map((dept, idx) => (
-              <div key={idx}>
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm font-medium text-gray-700">{dept.name}</span>
-                  <span className="text-sm text-gray-500">{dept.count} scholars</span>
+          <div className="space-y-3">
+            {charts.department_distribution && charts.department_distribution.map((dept, idx) => {
+              const totalScholars = charts.department_distribution.reduce((sum, d) => sum + d.count, 0);
+              const percentage = totalScholars > 0 ? (dept.count / totalScholars * 100).toFixed(1) : 0;
+              return (
+                <div key={idx}>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-medium text-gray-700">{dept.department}</span>
+                    <span className="text-sm text-gray-600">{dept.count} ({percentage}%)</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div
+                      className="bg-purple-600 h-2 rounded-full transition-all"
+                      style={{ width: `${percentage}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div className={`${dept.color} h-2 rounded-full`} style={{ width: `${(dept.count / 45) * 100}%` }} />
+              );
+            })}
+            {(!charts.department_distribution || charts.department_distribution.length === 0) && (
+              <p className="text-center text-gray-500 py-8">No data available</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Top Guides & Recent Activities */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Top Guides */}
+        <div className="card">
+          <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+            <Award className="w-5 h-5 text-yellow-600" />
+            Top Guides by Scholar Count
+          </h3>
+          <div className="space-y-3">
+            {charts.top_guides && charts.top_guides.map((guide, idx) => (
+              <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-semibold">
+                    {guide.name.charAt(0)}
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">{guide.name}</p>
+                    <p className="text-sm text-gray-500">{guide.scholars} scholars</p>
+                  </div>
+                </div>
+                <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                  idx === 0 ? 'bg-yellow-100 text-yellow-700' :
+                  idx === 1 ? 'bg-gray-100 text-gray-700' :
+                  idx === 2 ? 'bg-orange-100 text-orange-700' :
+                  'bg-blue-100 text-blue-700'
+                }`}>
+                  #{idx + 1}
+                </span>
+              </div>
+            ))}
+            {(!charts.top_guides || charts.top_guides.length === 0) && (
+              <p className="text-center text-gray-500 py-8">No guides available</p>
+            )}
+          </div>
+        </div>
+
+        {/* Recent Activities */}
+        <div className="card">
+          <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+            <Activity className="w-5 h-5 text-green-600" />
+            Recent Activities
+          </h3>
+          <div className="space-y-3 max-h-96 overflow-y-auto">
+            {activities && activities.map((activity, idx) => (
+              <div key={idx} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                  activity.type === 'scholar_registration' ? 'bg-blue-100' :
+                  activity.type === 'guide_registration' ? 'bg-purple-100' :
+                  'bg-green-100'
+                }`}>
+                  {activity.type === 'scholar_registration' && <GraduationCap className="w-5 h-5 text-blue-600" />}
+                  {activity.type === 'guide_registration' && <Users className="w-5 h-5 text-purple-600" />}
+                  {activity.type === 'submission' && <FileText className="w-5 h-5 text-green-600" />}
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium text-gray-900 text-sm">{activity.title}</p>
+                  <p className="text-sm text-gray-600">{activity.description}</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {activity.timestamp ? new Date(activity.timestamp).toLocaleString() : 'N/A'}
+                  </p>
+                </div>
+              </div>
+            ))}
+            {(!activities || activities.length === 0) && (
+              <p className="text-center text-gray-500 py-8">No recent activities</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Upcoming Events */}
+      {upcoming_events && upcoming_events.length > 0 && (
+        <div className="card">
+          <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-indigo-600" />
+            Upcoming Events
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {upcoming_events.map((event, idx) => (
+              <div key={idx} className="flex items-start gap-3 p-4 border border-gray-200 rounded-lg hover:border-indigo-300 transition-colors">
+                <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
+                  event.type === 'meeting' ? 'bg-indigo-100' : 'bg-purple-100'
+                }`}>
+                  {event.type === 'meeting' ? 
+                    <Calendar className="w-6 h-6 text-indigo-600" /> :
+                    <Award className="w-6 h-6 text-purple-600" />
+                  }
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium text-gray-900">{event.title}</p>
+                  <p className="text-sm text-gray-600">{event.scholar}</p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {event.date ? new Date(event.date).toLocaleString() : 'N/A'}
+                  </p>
+                  {event.location && (
+                    <p className="text-xs text-gray-500 flex items-center gap-1 mt-1">
+                      <MapPin className="w-3 h-3" />
+                      {event.location}
+                    </p>
+                  )}
                 </div>
               </div>
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Recent Activity */}
-      <div className="card">
-        <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-          <Activity className="w-5 h-5 text-green-600" />
-          Recent System Activity
-        </h3>
-        <div className="space-y-3">
-          {[
-            { action: 'New scholar registered', user: 'Priya Singh', time: '5 minutes ago', type: 'success' },
-            { action: 'Progress report submitted', user: 'Rajesh Kumar', time: '15 minutes ago', type: 'info' },
-            { action: 'Guide assigned', user: 'Dr. Sharma → Amit Verma', time: '1 hour ago', type: 'success' },
-            { action: 'Meeting scheduled', user: 'Dr. Patel', time: '2 hours ago', type: 'info' },
-            { action: 'Document approved', user: 'Admin', time: '3 hours ago', type: 'success' },
-          ].map((activity, idx) => (
-            <div key={idx} className="flex items-center gap-4 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-              <div className={`w-2 h-2 rounded-full ${
-                activity.type === 'success' ? 'bg-green-500' : 'bg-blue-500'
-              }`} />
-              <div className="flex-1">
-                <p className="text-sm font-medium text-gray-900">{activity.action}</p>
-                <p className="text-xs text-gray-500">{activity.user}</p>
-              </div>
-              <span className="text-xs text-gray-400">{activity.time}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
 
 // Scholars Management Component
+// Scholars Management Component
 function ScholarsManagement() {
   const [scholars, setScholars] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  
+  // Modal states
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showAssignGuideModal, setShowAssignGuideModal] = useState(false);
+  
+  // Selected scholar
+  const [selectedScholar, setSelectedScholar] = useState(null);
+  const [scholarDetails, setScholarDetails] = useState(null);
+  
+  // Available guides for assignment
+  const [availableGuides, setAvailableGuides] = useState([]);
+  
+  // Form states
+  const [addForm, setAddForm] = useState({
+    full_name: '',
+    email: '',
+    password: '',
+    department: '',
+    enrollment_number: '',
+    enrollment_date: '',
+    phone: '',
+    address: ''
+  });
+  
+  const [editForm, setEditForm] = useState({
+    full_name: '',
+    email: '',
+    department: '',
+    enrollment_number: '',
+    phone: '',
+    address: '',
+    status: 'active'
+  });
 
   useEffect(() => {
     fetchScholars();
@@ -175,6 +364,7 @@ function ScholarsManagement() {
 
   const fetchScholars = async () => {
     try {
+      setLoading(true);
       const response = await adminService.getAllScholars();
       let scholarsData = [];
       if (Array.isArray(response)) {
@@ -194,14 +384,179 @@ function ScholarsManagement() {
     }
   };
 
+  const fetchGuides = async () => {
+    try {
+      const guides = await adminService.getAllGuides();
+      setAvailableGuides(guides);
+    } catch (error) {
+      console.error('Error fetching guides:', error);
+      toast.error('Failed to load guides');
+    }
+  };
+
+  const handleViewDetails = async (scholar) => {
+    try {
+      setLoading(true);
+      const details = await adminService.getScholarDetails(scholar.id);
+      setScholarDetails(details);
+      setSelectedScholar(scholar);
+      setShowDetailsModal(true);
+    } catch (error) {
+      console.error('Error fetching scholar details:', error);
+      toast.error('Failed to load scholar details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEdit = (scholar) => {
+    setSelectedScholar(scholar);
+    setEditForm({
+      full_name: scholar.name,
+      email: scholar.email,
+      department: scholar.department,
+      enrollment_number: scholar.enrollment_number,
+      phone: scholar.phone || '',
+      address: scholar.address || '',
+      status: scholar.status || 'active'
+    });
+    setShowEditModal(true);
+  };
+
+  const handleDelete = (scholar) => {
+    setSelectedScholar(scholar);
+    setShowDeleteConfirm(true);
+  };
+
+  const handleAssignGuide = async (scholar) => {
+    setSelectedScholar(scholar);
+    await fetchGuides();
+    setShowAssignGuideModal(true);
+  };
+
+  const handleAddScholar = async (e) => {
+    e.preventDefault();
+    
+    if (!addForm.full_name || !addForm.email || !addForm.password || 
+        !addForm.department || !addForm.enrollment_number || !addForm.enrollment_date) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await adminService.createScholar(addForm);
+      toast.success('Scholar added successfully!');
+      await fetchScholars();
+      setShowAddModal(false);
+      setAddForm({
+        full_name: '',
+        email: '',
+        password: '',
+        department: '',
+        enrollment_number: '',
+        enrollment_date: '',
+        phone: '',
+        address: ''
+      });
+    } catch (error) {
+      console.error('Error adding scholar:', error);
+      toast.error(error.response?.data?.error || 'Failed to add scholar');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateScholar = async (e) => {
+    e.preventDefault();
+    
+    try {
+      setLoading(true);
+      await adminService.updateScholar(selectedScholar.id, editForm);
+      toast.success('Scholar updated successfully!');
+      await fetchScholars();
+      setShowEditModal(false);
+    } catch (error) {
+      console.error('Error updating scholar:', error);
+      toast.error('Failed to update scholar');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    try {
+      setLoading(true);
+      await adminService.deleteScholar(selectedScholar.id);
+      toast.success('Scholar deactivated successfully!');
+      await fetchScholars();
+      setShowDeleteConfirm(false);
+      setSelectedScholar(null);
+    } catch (error) {
+      console.error('Error deleting scholar:', error);
+      toast.error('Failed to deactivate scholar');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAssignGuideSubmit = async (guideId) => {
+    try {
+      setLoading(true);
+      await adminService.assignGuideToScholar(selectedScholar.id, guideId);
+      toast.success('Guide assigned successfully!');
+      await fetchScholars();
+      setShowAssignGuideModal(false);
+    } catch (error) {
+      console.error('Error assigning guide:', error);
+      toast.error(error.response?.data?.error || 'Failed to assign guide');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      const data = await adminService.exportScholars();
+      
+      // Convert to CSV
+      const csv = [
+        ['Name', 'Email', 'Enrollment', 'Department', 'Guide', 'Status', 'Phone', 'Enrollment Date'],
+        ...data.scholars.map(s => [
+          s.full_name,
+          s.email,
+          s.enrollment_number,
+          s.department,
+          s.guide,
+          s.status,
+          s.phone,
+          s.enrollment_date
+        ])
+      ].map(row => row.join(',')).join('\n');
+      
+      // Download
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `scholars_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      
+      toast.success('Scholars exported successfully!');
+    } catch (error) {
+      console.error('Error exporting scholars:', error);
+      toast.error('Failed to export scholars');
+    }
+  };
+
   const filteredScholars = scholars.filter(scholar => {
-    const scholarName = scholar?.user?.name || scholar?.name || '';
+    const scholarName = scholar?.name || '';
     const enrollmentNum = scholar?.enrollment_number || '';
     return scholarName.toLowerCase().includes(searchTerm.toLowerCase()) ||
            enrollmentNum.toLowerCase().includes(searchTerm.toLowerCase());
   });
 
-  if (loading) {
+  if (loading && scholars.length === 0) {
     return (
       <div className="text-center py-12">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
@@ -212,6 +567,7 @@ function ScholarsManagement() {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Scholars Management</h2>
         <div className="flex gap-3">
@@ -225,17 +581,24 @@ function ScholarsManagement() {
               className="input-field pl-10 w-64"
             />
           </div>
-          <button onClick={() => toast.success('Add scholar feature coming soon!')} className="btn-primary flex items-center gap-2">
+          <button 
+            onClick={() => setShowAddModal(true)} 
+            className="btn-primary flex items-center gap-2"
+          >
             <UserPlus className="w-5 h-5" />
             Add Scholar
           </button>
-          <button className="btn-secondary flex items-center gap-2">
+          <button 
+            onClick={handleExport}
+            className="btn-secondary flex items-center gap-2"
+          >
             <Download className="w-5 h-5" />
             Export
           </button>
         </div>
       </div>
 
+      {/* Scholars Table */}
       {scholars.length === 0 ? (
         <div className="card text-center py-12">
           <Users className="w-16 h-16 mx-auto text-gray-300 mb-4" />
@@ -262,19 +625,26 @@ function ScholarsManagement() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-semibold">
-                          {(scholar.user?.name || scholar.name || 'S').charAt(0)}
+                          {(scholar.name || 'S').charAt(0)}
                         </div>
                         <div>
-                          <p className="font-medium text-gray-900">{scholar.user?.name || scholar.name || 'Scholar'}</p>
-                          <p className="text-sm text-gray-500">{scholar.user?.email || scholar.email || 'N/A'}</p>
+                          <p className="font-medium text-gray-900">{scholar.name || 'Scholar'}</p>
+                          <p className="text-sm text-gray-500">{scholar.email || 'N/A'}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900">{scholar.enrollment_number || 'N/A'}</td>
                     <td className="px-6 py-4 text-sm text-gray-900">{scholar.department || 'N/A'}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900">
-                      {scholar.guide?.user?.name || scholar.guide?.name || (
-                        <span className="text-yellow-600">Not Assigned</span>
+                    <td className="px-6 py-4 text-sm">
+                      {scholar.guide_id ? (
+                        <span className="text-gray-900">Assigned</span>
+                      ) : (
+                        <button
+                          onClick={() => handleAssignGuide(scholar)}
+                          className="text-yellow-600 hover:text-yellow-700 font-medium"
+                        >
+                          Assign Guide
+                        </button>
                       )}
                     </td>
                     <td className="px-6 py-4">
@@ -297,13 +667,25 @@ function ScholarsManagement() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button className="p-2 hover:bg-gray-100 rounded" title="View">
+                        <button 
+                          onClick={() => handleViewDetails(scholar)}
+                          className="p-2 hover:bg-gray-100 rounded" 
+                          title="View Details"
+                        >
                           <Eye className="w-4 h-4 text-gray-600" />
                         </button>
-                        <button className="p-2 hover:bg-gray-100 rounded" title="Edit">
+                        <button 
+                          onClick={() => handleEdit(scholar)}
+                          className="p-2 hover:bg-gray-100 rounded" 
+                          title="Edit"
+                        >
                           <Edit className="w-4 h-4 text-gray-600" />
                         </button>
-                        <button className="p-2 hover:bg-red-50 rounded" title="Delete">
+                        <button 
+                          onClick={() => handleDelete(scholar)}
+                          className="p-2 hover:bg-red-50 rounded" 
+                          title="Delete"
+                        >
                           <Trash2 className="w-4 h-4 text-red-600" />
                         </button>
                       </div>
@@ -320,6 +702,458 @@ function ScholarsManagement() {
         <div className="card text-center py-12">
           <Users className="w-16 h-16 mx-auto text-gray-300 mb-4" />
           <p className="text-gray-500">No scholars found matching your search</p>
+        </div>
+      )}
+
+      {/* Add Scholar Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <UserPlus className="w-5 h-5 text-indigo-600" />
+              Add New Scholar
+            </h2>
+            <form onSubmit={handleAddScholar} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
+                  <input
+                    type="text"
+                    value={addForm.full_name}
+                    onChange={(e) => setAddForm({...addForm, full_name: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Email *</label>
+                  <input
+                    type="email"
+                    value={addForm.email}
+                    onChange={(e) => setAddForm({...addForm, email: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Password *</label>
+                  <input
+                    type="password"
+                    value={addForm.password}
+                    onChange={(e) => setAddForm({...addForm, password: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Department *</label>
+                  <select
+                    value={addForm.department}
+                    onChange={(e) => setAddForm({...addForm, department: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    required
+                  >
+                    <option value="">Select Department</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Electrical Engineering">Electrical Engineering</option>
+                    <option value="Mechanical Engineering">Mechanical Engineering</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Enrollment Number *</label>
+                  <input
+                    type="text"
+                    value={addForm.enrollment_number}
+                    onChange={(e) => setAddForm({...addForm, enrollment_number: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    placeholder="D21001"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Enrollment Date *</label>
+                  <input
+                    type="date"
+                    value={addForm.enrollment_date}
+                    onChange={(e) => setAddForm({...addForm, enrollment_date: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Phone</label>
+                  <input
+                    type="tel"
+                    value={addForm.phone}
+                    onChange={(e) => setAddForm({...addForm, phone: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    placeholder="+91 1234567890"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                  <input
+                    type="text"
+                    value={addForm.address}
+                    onChange={(e) => setAddForm({...addForm, address: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {loading ? 'Adding...' : 'Add Scholar'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* View Details Modal */}
+      {showDetailsModal && scholarDetails && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Eye className="w-5 h-5 text-indigo-600" />
+                Scholar Details
+              </h2>
+              <button
+                onClick={() => setShowDetailsModal(false)}
+                className="p-2 hover:bg-gray-100 rounded-full"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="space-y-6">
+              {/* Basic Info */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-gray-500">Full Name</p>
+                  <p className="font-medium text-gray-900">{scholarDetails.full_name}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500">Email</p>
+                  <p className="font-medium text-gray-900">{scholarDetails.email}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500">Enrollment Number</p>
+                  <p className="font-medium text-gray-900">{scholarDetails.enrollment_number}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500">Department</p>
+                  <p className="font-medium text-gray-900">{scholarDetails.department}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500">Status</p>
+                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
+                    scholarDetails.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                  }`}>
+                    {scholarDetails.status}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500">Phone</p>
+                  <p className="font-medium text-gray-900">{scholarDetails.phone || 'N/A'}</p>
+                </div>
+              </div>
+
+              {/* Guide Info */}
+              <div className="bg-indigo-50 rounded-lg p-4">
+                <p className="text-sm font-medium text-indigo-900 mb-2">Assigned Guide</p>
+                {scholarDetails.guide ? (
+                  <div className="space-y-1">
+                    <p className="font-medium text-gray-900">{scholarDetails.guide.name}</p>
+                    <p className="text-sm text-gray-600">{scholarDetails.guide.email}</p>
+                    <p className="text-sm text-gray-600">{scholarDetails.guide.specialization}</p>
+                  </div>
+                ) : (
+                  <p className="text-yellow-600">No guide assigned</p>
+                )}
+              </div>
+
+              {/* Progress */}
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-2">Progress</p>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 bg-gray-200 rounded-full h-3">
+                    <div
+                      className="bg-indigo-600 h-3 rounded-full"
+                      style={{ width: `${scholarDetails.progress_percentage}%` }}
+                    />
+                  </div>
+                  <span className="font-medium text-gray-900">{scholarDetails.progress_percentage}%</span>
+                </div>
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                  <div className="bg-blue-50 rounded-lg p-3">
+                    <p className="text-sm text-blue-600">Total Submissions</p>
+                    <p className="text-2xl font-bold text-blue-900">{scholarDetails.total_submissions}</p>
+                  </div>
+                  <div className="bg-green-50 rounded-lg p-3">
+                    <p className="text-sm text-green-600">Approved</p>
+                    <p className="text-2xl font-bold text-green-900">{scholarDetails.approved_submissions}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Recent Submissions */}
+              {scholarDetails.recent_submissions && scholarDetails.recent_submissions.length > 0 && (
+                <div>
+                  <p className="text-sm font-medium text-gray-700 mb-3">Recent Submissions</p>
+                  <div className="space-y-2">
+                    {scholarDetails.recent_submissions.map((sub) => (
+                      <div key={sub.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div>
+                          <p className="font-medium text-gray-900">{sub.title}</p>
+                          <p className="text-sm text-gray-500">
+                            {sub.submission_date ? new Date(sub.submission_date).toLocaleDateString() : 'N/A'}
+                          </p>
+                        </div>
+                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                          sub.status === 'approved' ? 'bg-green-100 text-green-700' :
+                          sub.status === 'reviewed' ? 'bg-blue-100 text-blue-700' :
+                          'bg-yellow-100 text-yellow-700'
+                        }`}>
+                          {sub.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end mt-6">
+              <button
+                onClick={() => setShowDetailsModal(false)}
+                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {showEditModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <Edit className="w-5 h-5 text-indigo-600" />
+              Edit Scholar
+            </h2>
+            <form onSubmit={handleUpdateScholar} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+                  <input
+                    type="text"
+                    value={editForm.full_name}
+                    onChange={(e) => setEditForm({...editForm, full_name: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm({...editForm, email: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Department</label>
+                  <select
+                    value={editForm.department}
+                    onChange={(e) => setEditForm({...editForm, department: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">Select Department</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Electrical Engineering">Electrical Engineering</option>
+                    <option value="Mechanical Engineering">Mechanical Engineering</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Enrollment Number</label>
+                  <input
+                    type="text"
+                    value={editForm.enrollment_number}
+                    onChange={(e) => setEditForm({...editForm, enrollment_number: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Phone</label>
+                  <input
+                    type="tel"
+                    value={editForm.phone}
+                    onChange={(e) => setEditForm({...editForm, phone: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) => setEditForm({...editForm, status: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                  <textarea
+                    value={editForm.address}
+                    onChange={(e) => setEditForm({...editForm, address: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    rows="2"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {loading ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-md w-full p-6">
+            <h2 className="text-xl font-bold mb-4 text-red-600">Confirm Deactivation</h2>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to deactivate <strong>{selectedScholar?.name}</strong>? 
+              This will prevent them from logging in.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setSelectedScholar(null);
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                disabled={loading}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
+              >
+                {loading ? 'Deactivating...' : 'Deactivate Scholar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Guide Modal */}
+      {showAssignGuideModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <UserCheck className="w-5 h-5 text-indigo-600" />
+              Assign Guide to {selectedScholar?.name}
+            </h2>
+            
+            {availableGuides.length === 0 ? (
+              <div className="text-center py-8">
+                <Users className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+                <p className="text-gray-500">No guides available</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {availableGuides.map((guide) => {
+                  const utilizationPercent = (guide.current_scholars / guide.max_scholars) * 100;
+                  const hasCapacity = guide.current_scholars < guide.max_scholars;
+                  
+                  return (
+                    <div
+                      key={guide.id}
+                      className={`p-4 border rounded-lg ${
+                        hasCapacity ? 'border-gray-200 hover:border-indigo-500 cursor-pointer' : 'border-gray-100 bg-gray-50'
+                      }`}
+                      onClick={() => hasCapacity && handleAssignGuideSubmit(guide.id)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <p className="font-medium text-gray-900">{guide.name}</p>
+                          <p className="text-sm text-gray-600">{guide.email}</p>
+                          <p className="text-sm text-gray-500">{guide.specialization}</p>
+                          <div className="flex items-center gap-2 mt-2">
+                            <div className="flex-1 bg-gray-200 rounded-full h-2 max-w-xs">
+                              <div
+                                className={`h-2 rounded-full ${
+                                  utilizationPercent >= 100 ? 'bg-red-500' :
+                                  utilizationPercent >= 80 ? 'bg-yellow-500' :
+                                  'bg-green-500'
+                                }`}
+                                style={{ width: `${Math.min(utilizationPercent, 100)}%` }}
+                              />
+                            </div>
+                            <span className="text-xs text-gray-600">
+                              {guide.current_scholars}/{guide.max_scholars}
+                            </span>
+                          </div>
+                        </div>
+                        {!hasCapacity && (
+                          <span className="px-3 py-1 bg-red-100 text-red-700 text-xs font-medium rounded-full">
+                            Full
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex justify-end mt-6">
+              <button
+                onClick={() => setShowAssignGuideModal(false)}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -1908,12 +2742,13 @@ export default function AdminDashboard() {
   };
 
   const menuItems = [
-      { path: '/admin', icon: <BarChart3 />, label: 'Dashboard' },
-      { path: '/admin/scholars', icon: <GraduationCap />, label: 'Scholars' },
-      { path: '/admin/guides', icon: <Users />, label: 'Guides' },
-      { path: '/admin/submissions', icon: <FileText />, label: 'Submissions' },
-      { path: '/admin/analytics', icon: <TrendingUp />, label: 'Analytics' },
-      { path: '/admin/settings', icon: <SettingsIcon />, label: 'Settings' },
+    { path: '/admin', icon: <BarChart3 />, label: 'Dashboard' },
+    { path: '/admin/scholars', icon: <GraduationCap />, label: 'Scholars' },
+    { path: '/admin/guides', icon: <Users />, label: 'Guides' },
+    { path: '/admin/submissions', icon: <FileText />, label: 'Submissions' },
+    { path: '/admin/analytics', icon: <TrendingUp />, label: 'Analytics' },
+    { path: '/admin/settings', icon: <SettingsIcon />, label: 'Settings' },
+    { path: '/admin/document-requests', icon: <FileText />, label: 'Document Requests' },
   ];
 
   if (loading) {
@@ -1994,9 +2829,10 @@ export default function AdminDashboard() {
             <Route path="/" element={<DashboardHome dashboardData={dashboardData} />} />
             <Route path="/scholars" element={<ScholarsManagement />} />
             <Route path="/guides" element={<Guides />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/submissions" element={<SubmissionsManagement />} />
-            <Route path="/settings" element={<Settings />} />
+            <Route path="/document-requests" element={<DocumentRequests />} />
           </Routes>
         </main>
       </div>

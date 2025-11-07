@@ -7,7 +7,7 @@ import {
   GraduationCap, Users, FileText, Calendar, Bell, LogOut,
   Menu, X, TrendingUp, Clock, CheckCircle, AlertCircle,
   MessageSquare, Eye, Download, Mail, Phone, BarChart3,
-  Filter, Search, Plus, Edit, ChevronRight, Award, MapPin
+  Filter, Search, Plus, Edit, ChevronRight, Award, MapPin, XCircle, Trash2
 } from 'lucide-react';
 
 // Dashboard Home Component
@@ -194,9 +194,9 @@ function DashboardHome({ dashboardData }) {
   );
 }
 
-// Scholars List Component - ✅ FIXED
+// Scholars List Component
 function ScholarsList() {
-  const [scholars, setScholars] = useState([]); // ✅ Initialize as empty array
+  const [scholars, setScholars] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -207,11 +207,7 @@ function ScholarsList() {
 
   const fetchScholars = async () => {
     try {
-      console.log('🔄 Fetching scholars...'); // Debug
       const response = await guideService.getScholars();
-      console.log('📚 Raw API response:', response); // Debug
-      
-      // ✅ Handle both response formats
       let scholarsData = [];
       if (Array.isArray(response)) {
         scholarsData = response;
@@ -220,19 +216,16 @@ function ScholarsList() {
       } else if (response.data) {
         scholarsData = Array.isArray(response.data) ? response.data : response.data.scholars || [];
       }
-      
-      console.log('✅ Setting scholars:', scholarsData); // Debug
       setScholars(scholarsData);
     } catch (error) {
-      console.error('❌ Error fetching scholars:', error);
+      console.error('Error fetching scholars:', error);
       toast.error('Failed to load scholars');
-      setScholars([]); // ✅ Set empty array on error
+      setScholars([]);
     } finally {
       setLoading(false);
     }
   };
 
-  // ✅ Safe filtering with null checks
   const filteredScholars = scholars.filter(scholar => {
     const scholarName = scholar?.user?.name || scholar?.name || '';
     const enrollmentNum = scholar?.enrollment_number || '';
@@ -356,9 +349,9 @@ function ScholarsList() {
   );
 }
 
-// Schedule Meeting Component - ✅ FIXED
+// Schedule Meeting Component
 function ScheduleMeeting() {
-  const [scholars, setScholars] = useState([]); // ✅ Initialize as empty array
+  const [scholars, setScholars] = useState([]);
   const [formData, setFormData] = useState({
     scholar_id: '',
     title: '',
@@ -366,11 +359,11 @@ function ScheduleMeeting() {
     scheduled_date: '',
     scheduled_time: '',
     location: '',
-    meeting_type: 'regular', // ✅ Changed to match database enum
+    meeting_type: 'regular',
   });
   const [loading, setLoading] = useState(false);
   const [loadingScholars, setLoadingScholars] = useState(true);
-  const navigate = useNavigate(); // ✅ Added for navigation after submit
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchScholars();
@@ -384,7 +377,7 @@ function ScheduleMeeting() {
       setScholars(scholarsData);
     } catch (error) {
       toast.error('Failed to load scholars');
-      setScholars([]); // ✅ Set empty array on error
+      setScholars([]);
     } finally {
       setLoadingScholars(false);
     }
@@ -401,35 +394,27 @@ function ScheduleMeeting() {
     setLoading(true);
 
     try {
-      // ✅ Format data to match backend expectations
       const meetingData = {
         scholar_id: parseInt(formData.scholar_id),
         meeting_type: formData.meeting_type,
         title: formData.title,
-        scheduled_date: `${formData.scheduled_date}T${formData.scheduled_time}:00`, // ✅ ISO format
+        scheduled_date: `${formData.scheduled_date}T${formData.scheduled_time}:00`,
         location: formData.location || '',
       };
       
-      console.log('📤 Sending meeting data:', meetingData); // Debug
-      
-      const response = await guideService.scheduleMeeting(meetingData);
-      console.log('✅ Meeting response:', response); // Debug
-      
+      await guideService.scheduleMeeting(meetingData);
       toast.success('Meeting scheduled successfully!');
       
-      // Reset form
       setFormData({
         scholar_id: '', title: '', agenda: '', scheduled_date: '',
         scheduled_time: '', location: '', meeting_type: 'regular'
       });
       
-      // ✅ Navigate to meetings page to see the new meeting
       setTimeout(() => {
         navigate('/guide/meetings');
       }, 1000);
       
     } catch (error) {
-      console.error('❌ Meeting error:', error.response?.data); // Debug
       toast.error(error.response?.data?.error || 'Failed to schedule meeting');
     } finally {
       setLoading(false);
@@ -551,7 +536,7 @@ function ScheduleMeeting() {
   );
 }
 
-// Meetings List Component - ✅ NEW
+// Meetings List Component
 function MeetingsList() {
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -574,193 +559,6 @@ function MeetingsList() {
       setLoading(false);
     }
   };
-
-  function ReviewsList() {
-  const [reviews, setReviews] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all'); // all, pending, reviewed
-
-  useEffect(() => {
-    fetchReviews();
-  }, []);
-
-  const fetchReviews = async () => {
-    try {
-      console.log('🔄 Fetching reviews...');
-      const response = await guideService.getReviews();
-      console.log('📝 Reviews response:', response);
-      
-      // Handle different response formats
-      let reviewsData = [];
-      if (Array.isArray(response)) {
-        reviewsData = response;
-      } else if (response.reviews) {
-        reviewsData = response.reviews;
-      } else if (response.data) {
-        reviewsData = Array.isArray(response.data) ? response.data : response.data.reviews || [];
-      }
-      
-      console.log('✅ Setting reviews:', reviewsData);
-      setReviews(reviewsData);
-    } catch (error) {
-      console.error('❌ Error fetching reviews:', error);
-      toast.error('Failed to load reviews');
-      setReviews([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filteredReviews = reviews.filter(review => {
-    if (filter === 'pending') return review.status === 'submitted' || review.status === 'pending';
-    if (filter === 'reviewed') return review.status === 'reviewed' || review.status === 'approved';
-    return true;
-  });
-
-  const handleReview = (reviewId) => {
-    toast.success('Review functionality coming soon!');
-    // TODO: Open review modal/page
-  };
-
-  if (loading) {
-    return (
-      <div className="text-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-        <p className="text-gray-600">Loading reviews...</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Progress Reports & Reviews</h2>
-        <div className="flex gap-3">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)} className="input-field">
-            <option value="all">All Reports</option>
-            <option value="pending">Pending Review</option>
-            <option value="reviewed">Reviewed</option>
-          </select>
-          <button onClick={fetchReviews} className="btn-secondary flex items-center gap-2">
-            <FileText className="w-4 h-4" />
-            Refresh
-          </button>
-        </div>
-      </div>
-
-      {filteredReviews.length === 0 ? (
-        <div className="card text-center py-12">
-          <FileText className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-          <p className="text-gray-500">
-            {filter === 'pending' ? 'No pending reviews' :
-             filter === 'reviewed' ? 'No reviewed reports yet' :
-             'No progress reports submitted yet'}
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {filteredReviews.map((review) => {
-            const submittedDate = review.submitted_at ? new Date(review.submitted_at) : null;
-            const isPending = review.status === 'submitted' || review.status === 'pending';
-            
-            return (
-              <div key={review.id} className="card hover:shadow-lg transition-shadow">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-4 flex-1">
-                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
-                      isPending ? 'bg-yellow-100 text-yellow-600' : 'bg-green-100 text-green-600'
-                    }`}>
-                      <FileText className="w-6 h-6" />
-                    </div>
-                    
-                    <div className="flex-1">
-                      <h3 className="font-bold text-gray-900 mb-1">{review.title || 'Progress Report'}</h3>
-                      
-                      <div className="flex items-center gap-4 text-sm text-gray-600 mb-3">
-                        <div className="flex items-center gap-1">
-                          <Users className="w-4 h-4" />
-                          <span>{review.scholar?.user?.name || review.scholar?.name || 'Scholar'}</span>
-                        </div>
-                        
-                        {submittedDate && (
-                          <div className="flex items-center gap-1">
-                            <Clock className="w-4 h-4" />
-                            <span>
-                              Submitted {submittedDate.toLocaleDateString('en-US', { 
-                                month: 'short', 
-                                day: 'numeric',
-                                year: 'numeric'
-                              })}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      {review.description && (
-                        <p className="text-sm text-gray-600 mb-3 line-clamp-2">
-                          {review.description}
-                        </p>
-                      )}
-
-                      {review.feedback && (
-                        <div className="bg-blue-50 border-l-4 border-blue-500 p-3 mb-3">
-                          <p className="text-sm font-medium text-blue-900 mb-1">Your Feedback:</p>
-                          <p className="text-sm text-blue-800">{review.feedback}</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col items-end gap-3 ml-4">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      review.status === 'submitted' || review.status === 'pending' 
-                        ? 'bg-yellow-100 text-yellow-700' :
-                      review.status === 'reviewed' || review.status === 'approved'
-                        ? 'bg-green-100 text-green-700' :
-                      review.status === 'rejected'
-                        ? 'bg-red-100 text-red-700' :
-                        'bg-gray-100 text-gray-700'
-                    }`}>
-                      {review.status === 'submitted' ? 'Pending Review' : 
-                       review.status === 'pending' ? 'Pending Review' :
-                       review.status === 'reviewed' ? 'Reviewed' :
-                       review.status === 'approved' ? 'Approved' :
-                       review.status === 'rejected' ? 'Rejected' :
-                       review.status}
-                    </span>
-
-                    <div className="flex gap-2">
-                      {review.file_path && (
-                        <button 
-                          onClick={() => window.open(review.file_path, '_blank')}
-                          className="btn-secondary text-xs py-2 px-3 flex items-center gap-1"
-                          title="Download"
-                        >
-                          <Download className="w-4 h-4" />
-                        </button>
-                      )}
-                      
-                      <button 
-                        onClick={() => handleReview(review.id)}
-                        className={`text-xs py-2 px-4 flex items-center gap-1 ${
-                          isPending ? 'btn-primary' : 'btn-secondary'
-                        }`}
-                      >
-                        <Eye className="w-4 h-4" />
-                        {isPending ? 'Review Now' : 'View Details'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 
   const now = new Date();
   const filteredMeetings = meetings.filter(meeting => {
@@ -876,6 +674,366 @@ function MeetingsList() {
   );
 }
 
+// ✅ NEW: Meeting Management Component (Requests + Actions + Cleanup)
+function MeetingManagement() {
+  const [activeTab, setActiveTab] = useState('requests'); // requests, scheduled, completed
+  const [meetings, setMeetings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedMeeting, setSelectedMeeting] = useState(null);
+  const [showActionModal, setShowActionModal] = useState(false);
+  const [actionType, setActionType] = useState(''); // approve, reject, complete, reschedule
+  const [rescheduleData, setRescheduleData] = useState({ date: '', time: '' });
+
+  useEffect(() => {
+    fetchAllMeetings();
+  }, []);
+
+  const fetchAllMeetings = async () => {
+    try {
+      const response = await guideService.getMeetings();
+      const meetingsData = Array.isArray(response) ? response : 
+                          response.meetings || response.data || [];
+      setMeetings(meetingsData);
+    } catch (error) {
+      toast.error('Failed to load meetings');
+      setMeetings([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Filter meetings by tab
+  const filteredMeetings = meetings.filter(meeting => {
+    if (activeTab === 'requests') return meeting.status === 'pending';
+    if (activeTab === 'scheduled') return meeting.status === 'scheduled' || meeting.status === 'approved';
+    if (activeTab === 'completed') return meeting.status === 'completed';
+    return false;
+  });
+
+  // Handle meeting actions
+  const handleAction = (meeting, action) => {
+    setSelectedMeeting(meeting);
+    setActionType(action);
+    setShowActionModal(true);
+  };
+
+  const executeAction = async () => {
+    if (!selectedMeeting) return;
+
+    try {
+      let response;
+      
+      switch (actionType) {
+        case 'approve':
+          response = await guideService.approveMeeting(selectedMeeting.id);
+          toast.success('Meeting approved successfully!');
+          break;
+          
+        case 'reject':
+          response = await guideService.rejectMeeting(selectedMeeting.id);
+          toast.success('Meeting rejected');
+          break;
+          
+        case 'complete':
+          response = await guideService.completeMeeting(selectedMeeting.id);
+          toast.success('Meeting marked as completed');
+          break;
+          
+        case 'reschedule':
+          if (!rescheduleData.date || !rescheduleData.time) {
+            toast.error('Please select date and time');
+            return;
+          }
+          response = await guideService.rescheduleMeeting(selectedMeeting.id, {
+            scheduled_date: `${rescheduleData.date}T${rescheduleData.time}:00`
+          });
+          toast.success('Meeting rescheduled successfully');
+          break;
+          
+        default:
+          break;
+      }
+
+      fetchAllMeetings(); // Refresh list
+      setShowActionModal(false);
+      setSelectedMeeting(null);
+      setRescheduleData({ date: '', time: '' });
+      
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Action failed');
+    }
+  };
+
+  // Cleanup old completed meetings (older than 6 months)
+  const handleCleanupOld = async () => {
+    if (!window.confirm('Delete all meetings completed more than 6 months ago?')) {
+      return;
+    }
+
+    try {
+      const response = await guideService.cleanupOldMeetings();
+      toast.success(`Deleted ${response.deleted_count || 0} old meetings`);
+      fetchAllMeetings();
+    } catch (error) {
+      toast.error('Failed to cleanup old meetings');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="text-center py-12">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+        <p className="text-gray-600">Loading meetings...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Meeting Management</h2>
+        <button 
+          onClick={handleCleanupOld}
+          className="btn-secondary flex items-center gap-2"
+        >
+          <Trash2 className="w-4 h-4" />
+          Cleanup Old Meetings
+        </button>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-4 border-b">
+        <button
+          onClick={() => setActiveTab('requests')}
+          className={`px-4 py-2 font-medium transition-colors border-b-2 ${
+            activeTab === 'requests'
+              ? 'border-purple-600 text-purple-600'
+              : 'border-transparent text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          Requests ({meetings.filter(m => m.status === 'pending').length})
+        </button>
+        <button
+          onClick={() => setActiveTab('scheduled')}
+          className={`px-4 py-2 font-medium transition-colors border-b-2 ${
+            activeTab === 'scheduled'
+              ? 'border-purple-600 text-purple-600'
+              : 'border-transparent text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          Scheduled ({meetings.filter(m => m.status === 'scheduled' || m.status === 'approved').length})
+        </button>
+        <button
+          onClick={() => setActiveTab('completed')}
+          className={`px-4 py-2 font-medium transition-colors border-b-2 ${
+            activeTab === 'completed'
+              ? 'border-purple-600 text-purple-600'
+              : 'border-transparent text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          Completed ({meetings.filter(m => m.status === 'completed').length})
+        </button>
+      </div>
+
+      {/* Meetings Grid */}
+      {filteredMeetings.length === 0 ? (
+        <div className="card text-center py-12">
+          <Calendar className="w-16 h-16 mx-auto text-gray-300 mb-4" />
+          <p className="text-gray-500">
+            {activeTab === 'requests' && 'No pending requests'}
+            {activeTab === 'scheduled' && 'No scheduled meetings'}
+            {activeTab === 'completed' && 'No completed meetings'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {filteredMeetings.map((meeting) => {
+            const meetingDate = new Date(meeting.scheduled_date);
+            
+            return (
+              <div key={meeting.id} className="card hover:shadow-lg transition-shadow">
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                      meeting.status === 'pending' ? 'bg-yellow-100 text-yellow-600' :
+                      meeting.status === 'approved' || meeting.status === 'scheduled' ? 'bg-blue-100 text-blue-600' :
+                      'bg-green-100 text-green-600'
+                    }`}>
+                      <Calendar className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-gray-900">{meeting.title || 'Meeting'}</h3>
+                      <p className="text-sm text-gray-500">
+                        {meeting.meeting_type === 'regular' ? 'Regular Meeting' : 'DC Meeting'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                    meeting.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                    meeting.status === 'approved' || meeting.status === 'scheduled' ? 'bg-blue-100 text-blue-700' :
+                    'bg-green-100 text-green-700'
+                  }`}>
+                    {meeting.status}
+                  </span>
+                </div>
+
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-center gap-2 text-gray-600">
+                    <Users className="w-4 h-4" />
+                    <span>{meeting.scholar?.user?.name || meeting.scholar?.name || 'Scholar'}</span>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-gray-600">
+                    <Clock className="w-4 h-4" />
+                    <span>
+                      {meetingDate.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+                      {' at '}
+                      {meetingDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+
+                  {meeting.location && (
+                    <div className="flex items-center gap-2 text-gray-600">
+                      <MapPin className="w-4 h-4" />
+                      <span>{meeting.location}</span>
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t">
+                    <div className="flex gap-2 flex-wrap">
+                      {/* Actions for PENDING requests */}
+                      {meeting.status === 'pending' && (
+                        <>
+                          <button 
+                            onClick={() => handleAction(meeting, 'approve')}
+                            className="btn-primary text-xs py-2 px-3 flex items-center gap-1"
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                            Approve
+                          </button>
+                          <button 
+                            onClick={() => handleAction(meeting, 'reject')}
+                            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1 text-red-600"
+                          >
+                            <XCircle className="w-4 h-4" />
+                            Reject
+                          </button>
+                        </>
+                      )}
+
+                      {/* Actions for SCHEDULED meetings */}
+                      {(meeting.status === 'scheduled' || meeting.status === 'approved') && (
+                        <>
+                          <button 
+                            onClick={() => handleAction(meeting, 'complete')}
+                            className="btn-primary text-xs py-2 px-3 flex items-center gap-1"
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                            Mark Complete
+                          </button>
+                          <button 
+                            onClick={() => handleAction(meeting, 'reschedule')}
+                            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1"
+                          >
+                            <Edit className="w-4 h-4" />
+                            Reschedule
+                          </button>
+                        </>
+                      )}
+
+                      {/* View details always available */}
+                      <button className="btn-secondary text-xs py-2 px-3 flex items-center gap-1">
+                        <Eye className="w-4 h-4" />
+                        View
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Action Modal */}
+      {showActionModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-xl font-bold mb-4">
+              {actionType === 'approve' && 'Approve Meeting'}
+              {actionType === 'reject' && 'Reject Meeting'}
+              {actionType === 'complete' && 'Mark as Completed'}
+              {actionType === 'reschedule' && 'Reschedule Meeting'}
+            </h3>
+
+            <div className="mb-4">
+              <p className="text-gray-600">
+                <strong>Meeting:</strong> {selectedMeeting?.title}
+              </p>
+              <p className="text-gray-600">
+                <strong>Scholar:</strong> {selectedMeeting?.scholar?.user?.name || selectedMeeting?.scholar?.name}
+              </p>
+              <p className="text-gray-600">
+                <strong>Current Date:</strong> {new Date(selectedMeeting?.scheduled_date).toLocaleString()}
+              </p>
+            </div>
+
+            {/* Reschedule form */}
+            {actionType === 'reschedule' && (
+              <div className="space-y-4 mb-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    New Date
+                  </label>
+                  <input
+                    type="date"
+                    value={rescheduleData.date}
+                    onChange={(e) => setRescheduleData({...rescheduleData, date: e.target.value})}
+                    className="input-field"
+                    min={new Date().toISOString().split('T')[0]}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    New Time
+                  </label>
+                  <input
+                    type="time"
+                    value={rescheduleData.time}
+                    onChange={(e) => setRescheduleData({...rescheduleData, time: e.target.value})}
+                    className="input-field"
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-3">
+              <button 
+                onClick={executeAction}
+                className="btn-primary flex-1"
+              >
+                Confirm
+              </button>
+              <button 
+                onClick={() => {
+                  setShowActionModal(false);
+                  setSelectedMeeting(null);
+                  setRescheduleData({ date: '', time: '' });
+                }}
+                className="btn-secondary flex-1"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Main Guide Dashboard Component
 export default function GuideDashboard() {
   const [dashboardData, setDashboardData] = useState(null);
@@ -909,7 +1067,8 @@ export default function GuideDashboard() {
     { path: '/guide', icon: <BarChart3 />, label: 'Dashboard' },
     { path: '/guide/scholars', icon: <Users />, label: 'My Scholars' },
     { path: '/guide/reviews', icon: <FileText />, label: 'Reviews' },
-    { path: '/guide/meetings', icon: <Calendar />, label: 'Meetings' },
+    { path: '/guide/meeting-management', icon: <Calendar />, label: 'Meeting Management' },
+    { path: '/guide/meetings', icon: <Calendar />, label: 'All Meetings' },
     { path: '/guide/schedule', icon: <Plus />, label: 'Schedule Meeting' },
   ];
 
@@ -943,7 +1102,7 @@ export default function GuideDashboard() {
             <div className="flex items-center gap-4">
               <button 
                 className="p-2 text-gray-600 hover:bg-gray-100 rounded-full relative"
-                onClick={() => toast.success('You have 3 new notifications')} // ✅ Fixed
+                onClick={() => toast.success('You have 3 new notifications')}
               >
                 <Bell className="w-5 h-5" />
                 <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
@@ -996,9 +1155,10 @@ export default function GuideDashboard() {
             <Route path="/schedule" element={<ScheduleMeeting />} />
             <Route path="/reviews" element={<div>Reviews - Coming Soon</div>} />
             <Route path="/meetings" element={<MeetingsList />} />
+            <Route path="/meeting-management" element={<MeetingManagement />} />
           </Routes>
         </main>
       </div>
     </div>
   );
-} 
+}

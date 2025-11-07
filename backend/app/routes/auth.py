@@ -64,48 +64,87 @@ def register():
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
-
 @bp.route('/login', methods=['POST'])
 def login():
     try:
+        print("🔍 Login attempt started")
+        
         data = request.get_json()
+        print(f"📨 Received data: {data}")
         
         if not data.get('email') or not data.get('password'):
+            print("❌ Missing email or password")
             return jsonify({'error': 'Email and password are required'}), 400
         
+        print(f"👤 Looking up user: {data.get('email')}")
         user = User.query.filter_by(email=data['email']).first()
         
-        if not user or not user.check_password(data['password']):
+        if not user:
+            print(f"❌ User not found: {data.get('email')}")
             return jsonify({'error': 'Invalid email or password'}), 401
         
+        print(f"✅ User found: {user.id} - {user.full_name}")
+        print(f"🔐 Checking password...")
+        
+        if not user.check_password(data['password']):
+            print("❌ Password check failed")
+            return jsonify({'error': 'Invalid email or password'}), 401
+        
+        print("✅ Password correct")
+        
         if not user.is_active:
+            print(f"❌ User account inactive: {user.email}")
             return jsonify({'error': 'Account is deactivated'}), 403
+        
+        print("✅ User is active")
+        print(f"🎫 Creating tokens for user: {user.id}")
         
         # Create tokens
         access_token = create_access_token(identity=str(user.id))
         refresh_token = create_refresh_token(identity=str(user.id))
         
+        print(f"✅ Tokens created successfully")
+        print(f"📊 User role: {user.role}")
+        
         # Get role-specific data
         role_data = {}
         if user.role == 'scholar':
+            print("🎓 Fetching scholar data...")
             scholar = Scholar.query.filter_by(user_id=user.id).first()
             if scholar:
                 role_data = scholar.to_dict()
+                print(f"✅ Scholar data loaded: {scholar.id}")
+            else:
+                print("⚠️ No scholar profile found")
+                
         elif user.role == 'guide':
+            print("👨‍🏫 Fetching guide data...")
             guide = Guide.query.filter_by(user_id=user.id).first()
             if guide:
                 role_data = guide.to_dict()
+                print(f"✅ Guide data loaded: {guide.id}")
+            else:
+                print("⚠️ No guide profile found")
         
-        return jsonify({
+        print("✅ Preparing response...")
+        
+        response_data = {
             'access_token': access_token,
             'refresh_token': refresh_token,
             'user': user.to_dict(),
             'role_data': role_data
-        }), 200
+        }
+        
+        print("✅ Login successful!")
+        return jsonify(response_data), 200
         
     except Exception as e:
+        print(f"❌❌❌ LOGIN ERROR: {str(e)}")
+        print(f"❌ Error type: {type(e).__name__}")
+        import traceback
+        print(f"❌ Full traceback:")
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
-
 
 @bp.route('/refresh', methods=['POST'])
 @jwt_required(refresh=True)

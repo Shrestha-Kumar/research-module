@@ -12,6 +12,14 @@ class Guide(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
+    # ✅ ADDED - Relationship to meetings
+    meetings = db.relationship(
+    'Meeting',
+    back_populates='guide',
+    lazy='dynamic',
+    cascade='all, delete-orphan'
+    )
+    
     def to_dict(self):
         current_scholars = len(self.guided_scholars)
         return {

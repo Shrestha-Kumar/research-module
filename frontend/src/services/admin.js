@@ -31,25 +31,25 @@ export const adminService = {
     return response.data;
   },
 
-  // ✅ NEW - Create Guide
+  // Create Guide
   createGuide: async (guideData) => {
     const response = await api.post('/admin/guides', guideData);
     return response.data;
   },
 
-  // ✅ NEW - Get Guide Details
+  // Get Guide Details
   getGuideDetails: async (guideId) => {
     const response = await api.get(`/admin/guides/${guideId}`);
     return response.data;
   },
 
-  // ✅ NEW - Get Unassigned Scholars
+  // Get Unassigned Scholars
   getUnassignedScholars: async () => {
     const response = await api.get('/admin/scholars/unassigned');
     return response.data;
   },
 
-  // ✅ NEW - Assign Scholar to Guide
+  // Assign Scholar to Guide
   assignScholarToGuide: async (guideId, scholarId) => {
     const response = await api.post(`/admin/guides/${guideId}/assign-scholar`, {
       scholar_id: scholarId
@@ -57,7 +57,7 @@ export const adminService = {
     return response.data;
   },
 
-  // ✅ NEW - Get all submissions
+  // Get all submissions
   getAllSubmissions: async (type = 'all', status = 'all') => {
     const response = await api.get('/admin/submissions', {
       params: { type, status }
@@ -65,13 +65,13 @@ export const adminService = {
     return response.data;
   },
 
-  // ✅ NEW - Get submission details
+  // Get submission details
   getSubmissionDetails: async (submissionType, submissionId) => {
     const response = await api.get(`/admin/submissions/${submissionType}/${submissionId}`);
     return response.data;
   },
 
-  // ✅ NEW - Update submission status
+  // Update submission status
   updateSubmissionStatus: async (submissionType, submissionId, status, feedback) => {
     const response = await api.put(`/admin/submissions/${submissionType}/${submissionId}/status`, {
       status,
@@ -80,32 +80,32 @@ export const adminService = {
     return response.data;
   },
 
-  // ✅ NEW - Get submission statistics
+  // Get submission statistics
   getSubmissionStats: async () => {
     const response = await api.get('/admin/submissions/stats');
     return response.data;
   },
 
-  // ✅ NEW - Get analytics data
+  // Get analytics data
   getAnalytics: async () => {
     const response = await api.get('/admin/analytics');
     return response.data;
   },
 
-  // ✅ NEW - Get recent activities
+  // Get recent activities
   getRecentActivities: async () => {
     const response = await api.get('/admin/analytics/activities');
     return response.data;
   },
 
-  // ✅ NEW - Export report
+  // Export report
   exportReport: async (reportType) => {
     const response = await api.get(`/admin/analytics/export/${reportType}`);
     return response.data;
   },
 
-// ============================================
-  // SETTINGS SECTION - NEW API METHODS
+  // ============================================
+  // SETTINGS SECTION
   // ============================================
 
   // Get system settings
@@ -147,6 +147,129 @@ export const adminService = {
   // Get activity logs
   getActivityLogs: async () => {
     const response = await api.get('/admin/settings/activity-logs');
+    return response.data;
+  },
+
+  // ============================================
+  // SCHOLARS MANAGEMENT
+  // ============================================
+
+  // Get scholar details
+  getScholarDetails: async (scholarId) => {
+    const response = await api.get(`/admin/scholars/${scholarId}`);
+    return response.data;
+  },
+
+  // Update scholar
+  updateScholar: async (scholarId, scholarData) => {
+    const response = await api.put(`/admin/scholars/${scholarId}`, scholarData);
+    return response.data;
+  },
+
+  // Delete/deactivate scholar
+  deleteScholar: async (scholarId) => {
+    const response = await api.delete(`/admin/scholars/${scholarId}`);
+    return response.data;
+  },
+
+  // Create new scholar
+  createScholar: async (scholarData) => {
+    const response = await api.post('/admin/scholars/create', scholarData);
+    return response.data;
+  },
+
+  // Assign guide to scholar
+  assignGuideToScholar: async (scholarId, guideId) => {
+    const response = await api.post(`/admin/scholars/${scholarId}/assign-guide`, {
+      guide_id: guideId
+    });
+    return response.data;
+  },
+
+  // Export scholars
+  exportScholars: async () => {
+    const response = await api.get('/admin/scholars/export');
+    return response.data;
+  },
+
+  // ============================================
+  // DOCUMENT REQUESTS MANAGEMENT
+  // ============================================
+
+  // Get all document requests
+  getAllDocumentRequests: async (status = 'all') => {
+    const response = await api.get('/admin/document-requests', {
+      params: { status }
+    });
+    return response.data;
+  },
+
+  // Get document request details
+  getDocumentRequestDetails: async (requestId) => {
+    const response = await api.get(`/admin/document-requests/${requestId}`);
+    return response.data;
+  },
+
+  // Approve document request
+  approveDocumentRequest: async (requestId, remarks = '') => {
+    const response = await api.post(`/admin/document-requests/${requestId}/approve`, {
+      remarks
+    });
+    return response.data;
+  },
+
+  // Reject document request
+  rejectDocumentRequest: async (requestId, remarks) => {
+    const response = await api.post(`/admin/document-requests/${requestId}/reject`, {
+      remarks
+    });
+    return response.data;
+  },
+
+  // Mark document as ready
+  markDocumentReady: async (requestId, filePath) => {
+    const response = await api.post(`/admin/document-requests/${requestId}/mark-ready`, {
+      file_path: filePath
+    });
+    return response.data;
+  },
+
+  // Get document requests statistics
+  getDocumentRequestsStats: async () => {
+    const response = await api.get('/admin/document-requests/stats');
+    return response.data;
+  },
+
+  // ============================================
+  // MEETINGS MANAGEMENT - NEW SECTION
+  // ============================================
+
+  // ✅ NEW - Get all meetings with filters
+  getAllMeetings: async (status = 'all', scholarId = null, guideId = null, department = null) => {
+    const params = { status };
+    if (scholarId) params.scholar_id = scholarId;
+    if (guideId) params.guide_id = guideId;
+    if (department) params.department = department;
+    
+    const response = await api.get('/admin/meetings', { params });
+    return response.data;
+  },
+
+  // ✅ NEW - Get meeting statistics
+  getMeetingStats: async () => {
+    const response = await api.get('/admin/meetings/stats');
+    return response.data;
+  },
+
+  // ✅ NEW - Delete meeting
+  deleteMeeting: async (meetingId) => {
+    const response = await api.delete(`/admin/meetings/${meetingId}`);
+    return response.data;
+  },
+
+  // ✅ NEW - Cleanup old meetings
+  cleanupOldMeetings: async (daysOld = 90) => {
+    const response = await api.post('/admin/meetings/cleanup', { days_old: daysOld });
     return response.data;
   },
 

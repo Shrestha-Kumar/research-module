@@ -1,348 +1,466 @@
-from flask import Blueprint, request, jsonify
-from flask_cors import cross_origin  # ✅ ADDED THIS IMPORT
-from flask_jwt_extended import jwt_required, get_jwt_identity
 from app import db
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.models.user import User
-from app.models.scholar import Scholar
 from app.models.guide import Guide
 from app.models.meeting import Meeting
-from app.models.progress_report import ProgressReport
-from app.models.notification import Notification  # ✅ ADDED THIS IMPORT
-from app.utils.auth import role_required
-from datetime import datetime
+from app.models.scholar import Scholar
+from app.models.travel_grant import TravelGrant
+from datetime import datetime, timedelta    
+
 
 bp = Blueprint('guide', __name__, url_prefix='/api/guide')
 
-@bp.route('/dashboard', methods=['GET', 'OPTIONS'])  # ✅ ADDED OPTIONS
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)  # ✅ ADDED THIS
+@bp.route('/dashboard', methods=['GET'])
 @jwt_required()
-@role_required(['guide'])
 def get_dashboard():
     try:
-        user_id = get_jwt_identity()
-        guide = Guide.query.filter_by(user_id=user_id).first()
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
         
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
         if not guide:
             return jsonify({'error': 'Guide profile not found'}), 404
+
+        scholars = Scholar.query.filter_by(guide_id=guide.id).all()
         
-        # Get statistics
-        total_scholars = len(guide.guided_scholars)
-        pending_reports = ProgressReport.query.join(Scholar).filter(
-            Scholar.guide_id == guide.id,
-            ProgressReport.status == 'submitted'
+        upcoming_meetings = Meeting.query.filter(
+            Meeting.guide_id == guide.id,
+            Meeting.status.in_(['scheduled', 'approved']),
+            Meeting.scheduled_date >= datetime.now()
         ).count()
-        upcoming_meetings = Meeting.query.join(Scholar).filter(
-            Scholar.guide_id == guide.id,
-            Meeting.status == 'scheduled'
-        ).count()
-        
-        # ✅ FIXED: Get scholars list for dashboard
-        scholars = db.session.query(User, Scholar).join(
-            Scholar, User.id == Scholar.user_id
-        ).filter(Scholar.guide_id == guide.id).all()
-        
-        scholars_data = []
-        for user_obj, scholar_obj in scholars:
-            scholars_data.append({
-                'id': scholar_obj.id,
-                'user_id': user_obj.id,
-                'name': user_obj.full_name,
-                'email': user_obj.email,
-                'enrollment_number': scholar_obj.enrollment_number,
-                'status': scholar_obj.status,
-                'user': {
-                    'name': user_obj.full_name,
-                    'email': user_obj.email
-                }
-            })
-        
+
         return jsonify({
-            'guide': guide.to_dict(),
+            'guide': {
+                'id': guide.id,
+                'user': {'name': user.full_name, 'email': user.email},
+                'department': guide.department,
+                'specialization': guide.specialization
+            },
             'stats': {
-                'total_scholars': total_scholars,
-                'pending_reports': pending_reports,
+                'total_scholars': len(scholars),
+                'pending_reports': 0,
+                'completed_reviews': 0,
                 'upcoming_meetings': upcoming_meetings
             },
-            'scholars': scholars_data  # ✅ ADDED scholars to response
+            'scholars': [{
+                'id': s.id,
+                'enrollment_number': s.enrollment_number,
+                'user': {'name': s.user.full_name, 'email': s.user.email},
+                'status': s.status,
+                'progress': 45
+            } for s in scholars]
         }), 200
-        
     except Exception as e:
+        print(f"❌ Dashboard error: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-
-@bp.route('/scholars', methods=['GET', 'OPTIONS'])  # ✅ ADDED OPTIONS
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)  # ✅ ADDED THIS
+@bp.route('/scholars', methods=['GET'])
 @jwt_required()
-@role_required(['guide'])
 def get_scholars():
-    """Get scholars assigned to this guide - CORS FIXED"""
     try:
-        user_id = get_jwt_identity()
-        guide = Guide.query.filter_by(user_id=user_id).first()
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
         
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
         if not guide:
             return jsonify({'error': 'Guide profile not found'}), 404
-        
-        # Get all scholars assigned to this guide
-        scholars = db.session.query(User, Scholar).join(
-            Scholar, User.id == Scholar.user_id
-        ).filter(Scholar.guide_id == guide.id).all()
-        
-        scholars_data = []
-        for user_obj, scholar_obj in scholars:
-            # Get latest submission if exists
-            latest_submission = None
-            if hasattr(scholar_obj, 'submissions') and scholar_obj.submissions:
-                latest_submission = scholar_obj.submissions[0]
-            
-            scholars_data.append({
-                'id': scholar_obj.id,
-                'user_id': user_obj.id,
-                'name': user_obj.full_name,
-                'email': user_obj.email,
-                'department': scholar_obj.department if hasattr(scholar_obj, 'department') else user_obj.department,
-                'enrollment_number': scholar_obj.enrollment_number,
-                'status': scholar_obj.status,
-                'latest_submission': {
-                    'title': latest_submission.title if latest_submission else None,
-                    'status': latest_submission.status if latest_submission else None,
-                    'submitted_at': latest_submission.submitted_at.isoformat() if latest_submission and latest_submission.submitted_at else None
-                } if latest_submission else None
-            })
-        
-        print(f"📚 Returning {len(scholars_data)} scholars for guide {guide.id}")
-        return jsonify(scholars_data), 200
-        
-    except Exception as e:
-        print(f"❌ Error fetching scholars: {str(e)}")
-        return jsonify({'error': str(e)}), 500
 
+        scholars = Scholar.query.filter_by(guide_id=guide.id).all()
 
-# ✅ NEW ROUTE - Notification endpoint
-@bp.route('/notifications', methods=['GET', 'OPTIONS'])
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
-@jwt_required()
-@role_required(['guide'])
-def get_notifications():
-    """Get guide notifications"""
-    try:
-        current_user_id = get_jwt_identity()
-        
-        # Get recent notifications
-        notifications = Notification.query.filter_by(
-            user_id=current_user_id
-        ).order_by(Notification.created_at.desc()).limit(10).all()
-        
-        notifications_data = [{
-            'id': n.id,
-            'title': n.title,
-            'message': n.message,
-            'type': n.notification_type,
-            'is_read': n.is_read,
-            'created_at': n.created_at.isoformat() if n.created_at else None
-        } for n in notifications]
-        
-        # Count unread notifications
-        unread_count = Notification.query.filter_by(
-            user_id=current_user_id,
-            is_read=False
-        ).count()
-        
         return jsonify({
-            'notifications': notifications_data,
-            'unread_count': unread_count
+            'scholars': [{
+                'id': s.id,
+                'enrollment_number': s.enrollment_number,
+                'user': {'id': s.user.id, 'name': s.user.full_name, 'email': s.user.email},
+                'status': s.status,
+                'phone': s.phone,
+                'progress': 45
+            } for s in scholars]
         }), 200
-        
     except Exception as e:
-        print(f"❌ Error fetching notifications: {str(e)}")
+        print(f"❌ Get scholars error: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-
-# ✅ NEW ROUTE - Mark notification as read
-@bp.route('/notifications/<int:notification_id>/read', methods=['PUT', 'OPTIONS'])
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@bp.route('/meetings/schedule', methods=['POST'])
 @jwt_required()
-@role_required(['guide'])
-def mark_notification_read(notification_id):
-    """Mark notification as read"""
-    try:
-        current_user_id = get_jwt_identity()
-        
-        notification = Notification.query.filter_by(
-            id=notification_id,
-            user_id=current_user_id
-        ).first()
-        
-        if not notification:
-            return jsonify({'error': 'Notification not found'}), 404
-        
-        notification.is_read = True
-        db.session.commit()
-        
-        return jsonify({'message': 'Notification marked as read'}), 200
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@bp.route('/meeting', methods=['POST', 'OPTIONS'])  # ✅ ADDED OPTIONS
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)  # ✅ ADDED THIS
-@jwt_required()
-@role_required(['guide'])
 def schedule_meeting():
     try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+
         data = request.get_json()
         
-        # Validate required fields
-        required_fields = ['scholar_id', 'meeting_type', 'scheduled_date']
-        if not all(field in data for field in required_fields):
-            return jsonify({'error': 'Missing required fields'}), 400
+        required_fields = ['scholar_id', 'meeting_type', 'title', 'scheduled_date']
+        for field in required_fields:
+            if field not in data:
+                return jsonify({'error': f'Missing required field: {field}'}), 400
+
+        scholar = Scholar.query.get(data['scholar_id'])
+        if not scholar:
+            return jsonify({'error': 'Scholar not found'}), 404
         
-        # Create meeting
+        if scholar.guide_id != guide.id:
+            return jsonify({'error': 'Scholar does not belong to you'}), 403
+
+        try:
+            scheduled_date = datetime.fromisoformat(data['scheduled_date'].replace('Z', '+00:00'))
+        except ValueError:
+            return jsonify({'error': 'Invalid date format. Use ISO format'}), 400
+
         meeting = Meeting(
-            scholar_id=data['scholar_id'],
+            scholar_id=scholar.id,
+            guide_id=guide.id,
             meeting_type=data['meeting_type'],
-            title=data.get('title', ''),
-            scheduled_date=datetime.fromisoformat(data['scheduled_date']),
+            title=data['title'],
+            scheduled_date=scheduled_date,
             location=data.get('location', ''),
             status='scheduled'
         )
-        
+
         db.session.add(meeting)
         db.session.commit()
+
+        print(f"✅ Meeting scheduled: {meeting.id}")
         
         return jsonify({
             'message': 'Meeting scheduled successfully',
-            'meeting': meeting.to_dict()
+            'meeting': {
+                'id': meeting.id,
+                'title': meeting.title,
+                'scheduled_date': meeting.scheduled_date.isoformat(),
+                'status': meeting.status
+            }
         }), 201
-        
     except Exception as e:
         db.session.rollback()
+        print(f"❌ Schedule meeting error: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-
-@bp.route('/progress-review', methods=['POST', 'OPTIONS'])  # ✅ ADDED OPTIONS
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)  # ✅ ADDED THIS
+@bp.route('/meetings', methods=['GET'])
 @jwt_required()
-@role_required(['guide'])
-def review_progress():
+def get_meetings():
     try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+
+        meetings = Meeting.query.filter_by(guide_id=guide.id).all()
+
+        return jsonify({
+            'meetings': [{
+                'id': m.id,
+                'title': m.title,
+                'meeting_type': m.meeting_type,
+                'scheduled_date': m.scheduled_date.isoformat(),
+                'location': m.location,
+                'status': m.status,
+                'scholar': {
+                    'id': m.scholar.id,
+                    'name': m.scholar.user.full_name,
+                    'enrollment_number': m.scholar.enrollment_number,
+                    'user': {'name': m.scholar.user.full_name, 'email': m.scholar.user.email}
+                },
+                'created_at': m.created_at.isoformat()
+            } for m in meetings]
+        }), 200
+    except Exception as e:
+        print(f"❌ Get meetings error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/meetings/<int:meeting_id>/approve', methods=['POST'])
+@jwt_required()
+def approve_meeting(meeting_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+
+        meeting = Meeting.query.get(meeting_id)
+        if not meeting:
+            return jsonify({'error': 'Meeting not found'}), 404
+
+        if meeting.guide_id != guide.id:
+            return jsonify({'error': 'This meeting does not belong to you'}), 403
+
+        if meeting.status != 'pending':
+            return jsonify({'error': f'Cannot approve meeting with status: {meeting.status}'}), 400
+
+        meeting.status = 'approved'
+        db.session.commit()
+
+        print(f"✅ Meeting approved: {meeting.id}")
+
+        return jsonify({'message': 'Meeting approved successfully', 'meeting': {'id': meeting.id, 'status': meeting.status}}), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Approve meeting error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/meetings/<int:meeting_id>/reject', methods=['POST'])
+@jwt_required()
+def reject_meeting(meeting_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+
+        meeting = Meeting.query.get(meeting_id)
+        if not meeting:
+            return jsonify({'error': 'Meeting not found'}), 404
+
+        if meeting.guide_id != guide.id:
+            return jsonify({'error': 'This meeting does not belong to you'}), 403
+
+        if meeting.status != 'pending':
+            return jsonify({'error': f'Cannot reject meeting with status: {meeting.status}'}), 400
+
+        meeting.status = 'rejected'
+        db.session.commit()
+
+        print(f"✅ Meeting rejected: {meeting.id}")
+
+        return jsonify({'message': 'Meeting rejected', 'meeting': {'id': meeting.id, 'status': meeting.status}}), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Reject meeting error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/meetings/<int:meeting_id>/reschedule', methods=['PUT'])
+@jwt_required()
+def reschedule_meeting(meeting_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+
+        meeting = Meeting.query.get(meeting_id)
+        if not meeting:
+            return jsonify({'error': 'Meeting not found'}), 404
+
+        if meeting.guide_id != guide.id:
+            return jsonify({'error': 'This meeting does not belong to you'}), 403
+
         data = request.get_json()
         
-        report_id = data.get('report_id')
-        if not report_id:
-            return jsonify({'error': 'Report ID is required'}), 400
+        if 'scheduled_date' not in data:
+            return jsonify({'error': 'Missing scheduled_date'}), 400
+
+        try:
+            scheduled_date = datetime.fromisoformat(data['scheduled_date'].replace('Z', '+00:00'))
+        except ValueError:
+            return jsonify({'error': 'Invalid date format'}), 400
+
+        meeting.scheduled_date = scheduled_date
+        meeting.location = data.get('location', meeting.location)
+        meeting.status = 'rescheduled'
         
-        report = ProgressReport.query.get(report_id)
-        if not report:
-            return jsonify({'error': 'Report not found'}), 404
+        db.session.commit()
+
+        print(f"✅ Meeting rescheduled: {meeting.id}")
+
+        return jsonify({
+            'message': 'Meeting rescheduled successfully',
+            'meeting': {
+                'id': meeting.id,
+                'scheduled_date': meeting.scheduled_date.isoformat(),
+                'status': meeting.status
+            }
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Reschedule meeting error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/meetings/<int:meeting_id>', methods=['DELETE'])
+@jwt_required()
+def delete_meeting(meeting_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
         
-        report.status = data.get('status', 'reviewed')
-        report.feedback = data.get('feedback', '')
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+
+        meeting = Meeting.query.get(meeting_id)
+        if not meeting:
+            return jsonify({'error': 'Meeting not found'}), 404
+
+        if meeting.guide_id != guide.id:
+            return jsonify({'error': 'This meeting does not belong to you'}), 403
+
+        db.session.delete(meeting)
+        db.session.commit()
+
+        print(f"✅ Meeting deleted: {meeting_id}")
+
+        return jsonify({'message': 'Meeting deleted successfully'}), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Delete meeting error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+# ============================================
+# TRAVEL GRANTS MANAGEMENT
+# ============================================
+
+@bp.route('/travel-grants', methods=['GET'])
+@jwt_required()
+def get_travel_grants():
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+        
+        # Get all travel grants for guide's scholars
+        grants = TravelGrant.query.filter_by(guide_id=guide.id).order_by(TravelGrant.created_at.desc()).all()
+        
+        return jsonify({
+            'grants': [g.to_dict() for g in grants],
+            'stats': {
+                'total': len(grants),
+                'pending': len([g for g in grants if g.status == 'pending']),
+                'approved': len([g for g in grants if g.status == 'approved']),
+                'rejected': len([g for g in grants if g.status == 'rejected'])
+            }
+        }), 200
+    except Exception as e:
+        print(f"❌ Get grants error: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/travel-grants/<int:grant_id>/approve', methods=['POST'])
+@jwt_required()
+def approve_travel_grant(grant_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
+        if not guide:
+            return jsonify({'error': 'Guide profile not found'}), 404
+        
+        grant = TravelGrant.query.get(grant_id)
+        if not grant:
+            return jsonify({'error': 'Grant not found'}), 404
+        
+        if grant.guide_id != guide.id:
+            return jsonify({'error': 'This grant does not belong to your scholars'}), 403
+        
+        if grant.status != 'pending':
+            return jsonify({'error': f'Cannot approve grant with status: {grant.status}'}), 400
+        
+        data = request.get_json()
+        
+        grant.status = 'approved'
+        grant.guide_remarks = data.get('remarks', '')
+        grant.approved_at = datetime.utcnow()
         
         db.session.commit()
         
-        return jsonify({
-            'message': 'Progress report reviewed successfully',
-            'report': report.to_dict()
-        }), 200
+        print(f"✅ Travel grant approved: {grant_id}")
         
+        return jsonify({
+            'message': 'Travel grant approved successfully',
+            'grant': grant.to_dict()
+        }), 200
     except Exception as e:
         db.session.rollback()
+        print(f"❌ Approve grant error: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-@bp.route('/meetings', methods=['GET', 'OPTIONS'])  # ✅ NEW ROUTE
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@bp.route('/travel-grants/<int:grant_id>/reject', methods=['POST'])
 @jwt_required()
-@role_required(['guide'])
-def get_meetings():
-    """Get all meetings for this guide"""
+def reject_travel_grant(grant_id):
     try:
-        user_id = get_jwt_identity()
-        guide = Guide.query.filter_by(user_id=user_id).first()
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
         
+        if not user or user.role != 'guide':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        guide = Guide.query.filter_by(user_id=current_user_id).first()
         if not guide:
             return jsonify({'error': 'Guide profile not found'}), 404
         
-        # Get all meetings for scholars assigned to this guide
-        meetings = db.session.query(Meeting).join(
-            Scholar, Meeting.scholar_id == Scholar.id
-        ).filter(Scholar.guide_id == guide.id).order_by(
-            Meeting.scheduled_date.desc()
-        ).all()
+        grant = TravelGrant.query.get(grant_id)
+        if not grant:
+            return jsonify({'error': 'Grant not found'}), 404
         
-        meetings_data = []
-        for meeting in meetings:
-            scholar = Scholar.query.get(meeting.scholar_id)
-            user = User.query.get(scholar.user_id) if scholar else None
-            
-            meetings_data.append({
-                'id': meeting.id,
-                'scholar_id': meeting.scholar_id,
-                'scholar': {
-                    'name': user.full_name if user else 'Unknown',
-                    'user': {'name': user.full_name} if user else None
-                } if scholar else None,
-                'meeting_type': meeting.meeting_type,
-                'title': meeting.title,
-                'scheduled_date': meeting.scheduled_date.isoformat() if meeting.scheduled_date else None,
-                'location': meeting.location,
-                'status': meeting.status,
-                'created_at': meeting.created_at.isoformat() if meeting.created_at else None
-            })
+        if grant.guide_id != guide.id:
+            return jsonify({'error': 'This grant does not belong to your scholars'}), 403
         
-        print(f"📅 Returning {len(meetings_data)} meetings for guide {guide.id}")
-        return jsonify(meetings_data), 200
+        if grant.status != 'pending':
+            return jsonify({'error': f'Cannot reject grant with status: {grant.status}'}), 400
         
+        data = request.get_json()
+        reason = data.get('reason', '')
+        
+        if not reason:
+            return jsonify({'error': 'Rejection reason is required'}), 400
+        
+        grant.status = 'rejected'
+        grant.guide_remarks = reason
+        grant.rejected_at = datetime.utcnow()
+        
+        db.session.commit()
+        
+        print(f"✅ Travel grant rejected: {grant_id}")
+        
+        return jsonify({
+            'message': 'Travel grant rejected',
+            'grant': grant.to_dict()
+        }), 200
     except Exception as e:
-        print(f"❌ Error fetching meetings: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-
-@bp.route('/reviews', methods=['GET', 'OPTIONS'])  # ✅ NEW ROUTE - Get progress reports to review
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
-@jwt_required()
-@role_required(['guide'])
-def get_reviews():
-    """Get all progress reports submitted by guide's scholars"""
-    try:
-        user_id = get_jwt_identity()
-        guide = Guide.query.filter_by(user_id=user_id).first()
-        
-        if not guide:
-            return jsonify({'error': 'Guide profile not found'}), 404
-        
-        # Get all progress reports from scholars assigned to this guide
-        reports = db.session.query(ProgressReport).join(
-            Scholar, ProgressReport.scholar_id == Scholar.id
-        ).filter(Scholar.guide_id == guide.id).order_by(
-            ProgressReport.submitted_at.desc()
-        ).all()
-        
-        reports_data = []
-        for report in reports:
-            scholar = Scholar.query.get(report.scholar_id)
-            user = User.query.get(scholar.user_id) if scholar else None
-            
-            reports_data.append({
-                'id': report.id,
-                'scholar_id': report.scholar_id,
-                'scholar': {
-                    'name': user.full_name if user else 'Unknown',
-                    'user': {'name': user.full_name} if user else None
-                } if scholar else None,
-                'title': report.title if hasattr(report, 'title') else 'Progress Report',
-                'description': report.description if hasattr(report, 'description') else None,
-                'file_path': report.report_file if hasattr(report, 'report_file') else None,
-                'status': report.status,
-                'feedback': report.feedback,
-                'submitted_at': report.submitted_at.isoformat() if report.submitted_at else None,
-                'reviewed_at': report.reviewed_at.isoformat() if hasattr(report, 'reviewed_at') and report.reviewed_at else None,
-                'created_at': report.created_at.isoformat() if report.created_at else None
-            })
-        
-        print(f"📝 Returning {len(reports_data)} progress reports for guide {guide.id}")
-        return jsonify(reports_data), 200
-        
-    except Exception as e:
-        print(f"❌ Error fetching reviews: {str(e)}")
+        db.session.rollback()
+        print(f"❌ Reject grant error: {str(e)}")
         return jsonify({'error': str(e)}), 500

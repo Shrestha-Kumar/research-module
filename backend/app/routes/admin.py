@@ -23,27 +23,217 @@ from sqlalchemy import func, extract
 
 bp = Blueprint('admin', __name__, url_prefix='/api/admin')
 
-@bp.route('/dashboard', methods=['GET', 'OPTIONS'])  # ✅ ADDED OPTIONS
-@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)  # ✅ ADDED THIS
+@bp.route('/dashboard', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
 @jwt_required()
 @role_required(['admin'])
 def get_dashboard():
+    """Get comprehensive dashboard data with real-time statistics"""
     try:
+        from datetime import datetime, timedelta
+        from sqlalchemy import func, extract
+        
+        # ===== BASIC COUNTS =====
         total_scholars = Scholar.query.count()
         total_guides = Guide.query.count()
         active_scholars = Scholar.query.filter_by(status='active').count()
+        inactive_scholars = total_scholars - active_scholars
         
-        return jsonify({
+        # ===== SUBMISSIONS STATISTICS =====
+        total_progress_reports = ProgressReport.query.count()
+        pending_progress_reports = ProgressReport.query.filter_by(status='submitted').count()
+        approved_progress_reports = ProgressReport.query.filter_by(status='approved').count()
+        
+        total_thesis = ThesisSubmission.query.count()
+        pending_thesis = ThesisSubmission.query.filter_by(status='submitted').count()
+        
+        total_submissions = total_progress_reports + total_thesis
+        pending_reviews = pending_progress_reports + pending_thesis
+        
+        # ===== MEETINGS & EXAMS =====
+        total_meetings = Meeting.query.count()
+        upcoming_meetings = Meeting.query.filter(
+            Meeting.scheduled_date >= datetime.now(),
+            Meeting.status == 'scheduled'
+        ).count()
+        
+        total_exams = Exam.query.count()
+        upcoming_exams = Exam.query.filter(
+            Exam.scheduled_date >= datetime.now(),
+            Exam.status == 'scheduled'
+        ).count()
+        
+        # ===== LEAVES & GRANTS =====
+        total_leaves = LeaveApplication.query.count()
+        pending_leaves = LeaveApplication.query.filter_by(status='pending').count()
+        approved_leaves = LeaveApplication.query.filter_by(status='approved').count()
+        
+        total_grants = TravelGrant.query.count()
+        pending_grants = TravelGrant.query.filter_by(status='pending').count()
+        approved_grants = TravelGrant.query.filter_by(status='approved').count()
+        
+        # ===== DEPARTMENT DISTRIBUTION =====
+        department_distribution = db.session.query(
+            User.department,
+            func.count(Scholar.id).label('count')
+        ).join(Scholar, User.id == Scholar.user_id).group_by(
+            User.department
+        ).all()
+        
+        dept_data = [{'department': dept, 'count': count} for dept, count in department_distribution]
+        
+        # ===== MONTHLY SUBMISSIONS (Last 12 months) =====
+        twelve_months_ago = datetime.now() - timedelta(days=365)
+        monthly_submissions = db.session.query(
+            extract('month', ProgressReport.submission_date).label('month'),
+            func.count(ProgressReport.id).label('count')
+        ).filter(
+            ProgressReport.submission_date >= twelve_months_ago
+        ).group_by(extract('month', ProgressReport.submission_date)).all()
+        
+        monthly_data = [0] * 12
+        for month, count in monthly_submissions:
+            if month:
+                monthly_data[int(month) - 1] = count
+        
+        # ===== TOP GUIDES BY SCHOLAR COUNT =====
+        top_guides = db.session.query(
+            User.full_name,
+            func.count(Scholar.id).label('scholar_count')
+        ).join(Guide, User.id == Guide.user_id).outerjoin(
+            Scholar, Guide.id == Scholar.guide_id
+        ).group_by(User.id, User.full_name).order_by(
+            func.count(Scholar.id).desc()
+        ).limit(5).all()
+        
+        top_guides_data = [{'name': name, 'scholars': count} for name, count in top_guides]
+        
+        # ===== RECENT ACTIVITIES =====
+        activities = []
+        
+        # Recent scholar registrations (last 10)
+        recent_scholars = db.session.query(User, Scholar).join(
+            Scholar, User.id == Scholar.user_id
+        ).order_by(User.created_at.desc()).limit(10).all()
+        
+        for user, scholar in recent_scholars:
+            activities.append({
+                'type': 'scholar_registration',
+                'title': 'New Scholar Registered',
+                'description': f'{user.full_name} joined {user.department}',
+                'timestamp': user.created_at.isoformat() if user.created_at else None,
+                'icon': 'user'
+            })
+        
+        # Recent progress reports (last 10)
+        recent_reports = db.session.query(ProgressReport, Scholar, User).join(
+            Scholar, ProgressReport.scholar_id == Scholar.id
+        ).join(User, Scholar.user_id == User.id).order_by(
+            ProgressReport.submission_date.desc()
+        ).limit(10).all()
+        
+        for report, scholar, user in recent_reports:
+            activities.append({
+                'type': 'submission',
+                'title': 'Progress Report Submitted',
+                'description': f'{user.full_name} submitted a progress report',
+                'timestamp': report.submission_date.isoformat() if report.submission_date else None,
+                'icon': 'file'
+            })
+        
+        # Recent guide additions (last 5)
+        recent_guides = db.session.query(User, Guide).join(
+            Guide, User.id == Guide.user_id
+        ).order_by(User.created_at.desc()).limit(5).all()
+        
+        for user, guide in recent_guides:
+            activities.append({
+                'type': 'guide_registration',
+                'title': 'New Guide Added',
+                'description': f'{user.full_name} joined as guide',
+                'timestamp': user.created_at.isoformat() if user.created_at else None,
+                'icon': 'user-plus'
+            })
+        
+        # Sort all activities by timestamp
+        activities.sort(key=lambda x: x['timestamp'] or '', reverse=True)
+        activities = activities[:20]  # Keep only top 20
+        
+        # ===== UPCOMING EVENTS =====
+        upcoming_events = []
+        
+        # Upcoming meetings (next 10)
+        next_meetings = db.session.query(Meeting, Scholar, User).join(
+            Scholar, Meeting.scholar_id == Scholar.id
+        ).join(User, Scholar.user_id == User.id).filter(
+            Meeting.scheduled_date >= datetime.now(),
+            Meeting.status == 'scheduled'
+        ).order_by(Meeting.scheduled_date.asc()).limit(10).all()
+        
+        for meeting, scholar, user in next_meetings:
+            upcoming_events.append({
+                'type': 'meeting',
+                'title': meeting.title or 'Meeting',
+                'scholar': user.full_name,
+                'date': meeting.scheduled_date.isoformat() if meeting.scheduled_date else None,
+                'location': meeting.location
+            })
+        
+        # Upcoming exams (next 10)
+        next_exams = db.session.query(Exam, Scholar, User).join(
+            Scholar, Exam.scholar_id == Scholar.id
+        ).join(User, Scholar.user_id == User.id).filter(
+            Exam.scheduled_date >= datetime.now(),
+            Exam.status == 'scheduled'
+        ).order_by(Exam.scheduled_date.asc()).limit(10).all()
+        
+        for exam, scholar, user in next_exams:
+            upcoming_events.append({
+                'type': 'exam',
+                'title': f'{exam.exam_type.replace("_", " ").title()} Exam',
+                'scholar': user.full_name,
+                'date': exam.scheduled_date.isoformat() if exam.scheduled_date else None
+            })
+        
+        # Sort events by date
+        upcoming_events.sort(key=lambda x: x['date'] or '')
+        upcoming_events = upcoming_events[:10]
+        
+        # ===== ASSEMBLE DASHBOARD DATA =====
+        dashboard_data = {
             'stats': {
                 'total_scholars': total_scholars,
                 'total_guides': total_guides,
-                'active_scholars': active_scholars
-            }
-        }), 200
+                'active_scholars': active_scholars,
+                'inactive_scholars': inactive_scholars,
+                'pending_reviews': pending_reviews,
+                'total_submissions': total_submissions,
+                'total_meetings': total_meetings,
+                'upcoming_meetings': upcoming_meetings,
+                'total_exams': total_exams,
+                'upcoming_exams': upcoming_exams,
+                'pending_leaves': pending_leaves,
+                'approved_leaves': approved_leaves,
+                'pending_grants': pending_grants,
+                'approved_grants': approved_grants
+            },
+            'charts': {
+                'department_distribution': dept_data,
+                'monthly_submissions': monthly_data,
+                'top_guides': top_guides_data
+            },
+            'activities': activities,
+            'upcoming_events': upcoming_events
+        }
+        
+        print(f"✅ Dashboard data compiled successfully")
+        return jsonify(dashboard_data), 200
         
     except Exception as e:
+        print(f"❌ Error fetching dashboard: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
-
 
 @bp.route('/scholars', methods=['GET', 'OPTIONS'])  # ✅ ADDED OPTIONS
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)  # ✅ ADDED THIS
@@ -1702,4 +1892,505 @@ def export_scholars():
         
     except Exception as e:
         print(f"❌ Error exporting scholars: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    
+# ============================================
+# DOCUMENT REQUESTS MANAGEMENT - NEW ENDPOINTS
+# ============================================
+
+@bp.route('/document-requests', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_all_document_requests():
+    """Get all document requests from all scholars"""
+    try:
+        status_filter = request.args.get('status', 'all')
+        
+        # Build query
+        query = db.session.query(StudentDocument, Scholar, User).join(
+            Scholar, StudentDocument.scholar_id == Scholar.id
+        ).join(User, Scholar.user_id == User.id)
+        
+        # Apply status filter
+        if status_filter != 'all':
+            query = query.filter(StudentDocument.status == status_filter)
+        
+        # Order by requested date
+        requests = query.order_by(StudentDocument.requested_at.desc()).all()
+        
+        requests_data = []
+        for doc, scholar, user in requests:
+            doc_dict = doc.to_dict()
+            doc_dict['scholar_name'] = user.full_name
+            doc_dict['scholar_email'] = user.email
+            doc_dict['enrollment_number'] = scholar.enrollment_number
+            doc_dict['department'] = user.department
+            
+            # Add approver name if available
+            if doc.approved_by:
+                approver = User.query.get(doc.approved_by)
+                doc_dict['approved_by_name'] = approver.full_name if approver else 'Unknown'
+            
+            requests_data.append(doc_dict)
+        
+        print(f"✅ Returning {len(requests_data)} document requests")
+        return jsonify(requests_data), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching document requests: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/document-requests/<int:request_id>', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_document_request_details(request_id):
+    """Get detailed information about a specific document request"""
+    try:
+        doc = StudentDocument.query.get(request_id)
+        if not doc:
+            return jsonify({'error': 'Document request not found'}), 404
+        
+        scholar = Scholar.query.get(doc.scholar_id)
+        user = User.query.get(scholar.user_id)
+        
+        doc_dict = doc.to_dict()
+        doc_dict['scholar_name'] = user.full_name
+        doc_dict['scholar_email'] = user.email
+        doc_dict['enrollment_number'] = scholar.enrollment_number
+        doc_dict['department'] = user.department
+        doc_dict['phone'] = scholar.phone
+        
+        # Add approver name if available
+        if doc.approved_by:
+            approver = User.query.get(doc.approved_by)
+            doc_dict['approved_by_name'] = approver.full_name if approver else 'Unknown'
+        
+        return jsonify(doc_dict), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching document request details: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/document-requests/<int:request_id>/approve', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def approve_document_request(request_id):
+    """Approve a document request"""
+    try:
+        current_user_id = get_jwt_identity()
+        
+        doc = StudentDocument.query.get(request_id)
+        if not doc:
+            return jsonify({'error': 'Document request not found'}), 404
+        
+        data = request.get_json()
+        remarks = data.get('remarks', '')
+        
+        # Update document status
+        doc.status = 'approved'
+        doc.approved_by = current_user_id
+        doc.approved_at = datetime.now()
+        if remarks:
+            doc.remarks = remarks
+        
+        db.session.commit()
+        
+        # Create notification for scholar
+        scholar = Scholar.query.get(doc.scholar_id)
+        notification = Notification(
+            user_id=scholar.user_id,
+            title='Document Request Approved',
+            message=f'Your {doc.document_type} request has been approved. The document will be ready soon.',
+            notification_type='document_approved',
+            is_read=False
+        )
+        db.session.add(notification)
+        db.session.commit()
+        
+        print(f"✅ Document request {request_id} approved by user {current_user_id}")
+        return jsonify({
+            'message': 'Document request approved successfully',
+            'document': doc.to_dict()
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error approving document request: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/document-requests/<int:request_id>/reject', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def reject_document_request(request_id):
+    """Reject a document request"""
+    try:
+        current_user_id = get_jwt_identity()
+        
+        doc = StudentDocument.query.get(request_id)
+        if not doc:
+            return jsonify({'error': 'Document request not found'}), 404
+        
+        data = request.get_json()
+        remarks = data.get('remarks', '')
+        
+        if not remarks:
+            return jsonify({'error': 'Remarks are required for rejection'}), 400
+        
+        # Update document status
+        doc.status = 'rejected'
+        doc.approved_by = current_user_id
+        doc.approved_at = datetime.now()
+        doc.remarks = remarks
+        
+        db.session.commit()
+        
+        # Create notification for scholar
+        scholar = Scholar.query.get(doc.scholar_id)
+        notification = Notification(
+            user_id=scholar.user_id,
+            title='Document Request Rejected',
+            message=f'Your {doc.document_type} request has been rejected. Reason: {remarks}',
+            notification_type='document_rejected',
+            is_read=False
+        )
+        db.session.add(notification)
+        db.session.commit()
+        
+        print(f"✅ Document request {request_id} rejected by user {current_user_id}")
+        return jsonify({
+            'message': 'Document request rejected successfully',
+            'document': doc.to_dict()
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error rejecting document request: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/document-requests/<int:request_id>/mark-ready', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def mark_document_ready(request_id):
+    """Mark document as ready for download"""
+    try:
+        doc = StudentDocument.query.get(request_id)
+        if not doc:
+            return jsonify({'error': 'Document request not found'}), 404
+        
+        data = request.get_json()
+        file_path = data.get('file_path')
+        
+        if not file_path:
+            return jsonify({'error': 'File path is required'}), 400
+        
+        # Update document status
+        doc.status = 'ready'
+        doc.file_path = file_path
+        
+        db.session.commit()
+        
+        # Create notification for scholar
+        scholar = Scholar.query.get(doc.scholar_id)
+        notification = Notification(
+            user_id=scholar.user_id,
+            title='Document Ready',
+            message=f'Your {doc.document_type} is ready for download.',
+            notification_type='document_ready',
+            is_read=False
+        )
+        db.session.add(notification)
+        db.session.commit()
+        
+        print(f"✅ Document request {request_id} marked as ready")
+        return jsonify({
+            'message': 'Document marked as ready successfully',
+            'document': doc.to_dict()
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error marking document as ready: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/document-requests/stats', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_document_requests_stats():
+    """Get statistics for document requests"""
+    try:
+        total = StudentDocument.query.count()
+        pending = StudentDocument.query.filter_by(status='pending').count()
+        approved = StudentDocument.query.filter_by(status='approved').count()
+        ready = StudentDocument.query.filter_by(status='ready').count()
+        rejected = StudentDocument.query.filter_by(status='rejected').count()
+        completed = StudentDocument.query.filter_by(status='completed').count()
+        
+        stats = {
+            'total': total,
+            'pending': pending,
+            'approved': approved,
+            'ready': ready,
+            'rejected': rejected,
+            'completed': completed
+        }
+        
+        return jsonify(stats), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching document stats: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    
+# ============================================
+# ADD THESE ROUTES TO admin.py
+# ADD AFTER EXISTING ROUTES
+# ============================================
+
+@bp.route('/meetings', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_all_meetings():
+    """Get all meetings across the system with filters"""
+    if request.method == 'OPTIONS':
+        return '', 200
+        
+    try:
+        # Get query parameters
+        status = request.args.get('status', 'all')
+        scholar_id = request.args.get('scholar_id')
+        guide_id = request.args.get('guide_id')
+        department = request.args.get('department')
+        
+        # Build query
+        query = db.session.query(Meeting, Scholar, User.full_name, Guide, User).join(
+            Scholar, Meeting.scholar_id == Scholar.id
+        ).join(
+            User, Scholar.user_id == User.id
+        ).join(
+            Guide, Meeting.guide_id == Guide.id
+        ).join(
+            User, Guide.user_id == User.id, isouter=True
+        )
+        
+        # Apply filters
+        if status != 'all':
+            query = query.filter(Meeting.status == status)
+        
+        if scholar_id:
+            query = query.filter(Meeting.scholar_id == scholar_id)
+        
+        if guide_id:
+            query = query.filter(Meeting.guide_id == guide_id)
+        
+        if department:
+            query = query.filter(User.department == department)
+        
+        meetings = query.order_by(Meeting.scheduled_date.desc()).all()
+        
+        meetings_data = []
+        for meeting, scholar, scholar_name, guide, guide_user in meetings:
+            meetings_data.append({
+                'id': meeting.id,
+                'scholar_id': meeting.scholar_id,
+                'guide_id': meeting.guide_id,
+                'scholar': {
+                    'id': scholar.id,
+                    'name': scholar_name,
+                    'enrollment_number': scholar.enrollment_number
+                },
+                'guide': {
+                    'id': guide.id,
+                    'name': guide_user.full_name if guide_user else 'Unknown'
+                },
+                'meeting_type': meeting.meeting_type,
+                'title': meeting.title,
+                'agenda': meeting.agenda,
+                'scheduled_date': meeting.scheduled_date.isoformat() if meeting.scheduled_date else None,
+                'duration': meeting.duration,
+                'location': meeting.location,
+                'status': meeting.status,
+                'minutes': meeting.minutes,
+                'created_at': meeting.created_at.isoformat() if meeting.created_at else None
+            })
+        
+        print(f"📊 Admin viewing {len(meetings_data)} meetings (filter: {status})")
+        return jsonify(meetings_data), 200
+        
+    except Exception as e:
+        print(f"❌ Error fetching admin meetings: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/meetings/stats', methods=['GET', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def get_meeting_stats():
+    """Get meeting statistics"""
+    if request.method == 'OPTIONS':
+        return '', 200
+        
+    try:
+        total_meetings = Meeting.query.count()
+        pending_requests = Meeting.query.filter_by(status='pending').count()
+        approved_meetings = Meeting.query.filter_by(status='approved').count()
+        completed_meetings = Meeting.query.filter_by(status='completed').count()
+        cancelled_meetings = Meeting.query.filter(
+            Meeting.status.in_(['cancelled', 'rejected'])
+        ).count()
+        
+        # Upcoming meetings (approved and scheduled in future)
+        upcoming = Meeting.query.filter(
+            Meeting.status == 'approved',
+            Meeting.scheduled_date >= datetime.utcnow()
+        ).count()
+        
+        # Past meetings (completed or scheduled in past)
+        past = Meeting.query.filter(
+            db.or_(
+                Meeting.status == 'completed',
+                db.and_(
+                    Meeting.status == 'approved',
+                    Meeting.scheduled_date < datetime.utcnow()
+                )
+            )
+        ).count()
+        
+        # Meetings by type
+        by_type = db.session.query(
+            Meeting.meeting_type,
+            db.func.count(Meeting.id)
+        ).group_by(Meeting.meeting_type).all()
+        
+        meetings_by_type = {mtype: count for mtype, count in by_type}
+        
+        # Recent meetings (last 7 days)
+        seven_days_ago = datetime.utcnow() - timedelta(days=7)
+        recent = Meeting.query.filter(
+            Meeting.created_at >= seven_days_ago
+        ).count()
+        
+        stats = {
+            'total': total_meetings,
+            'pending': pending_requests,
+            'approved': approved_meetings,
+            'completed': completed_meetings,
+            'cancelled': cancelled_meetings,
+            'upcoming': upcoming,
+            'past': past,
+            'by_type': meetings_by_type,
+            'recent_week': recent
+        }
+        
+        print(f"📈 Meeting stats generated: {total_meetings} total meetings")
+        return jsonify(stats), 200
+        
+    except Exception as e:
+        print(f"❌ Error generating meeting stats: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/meetings/<int:meeting_id>', methods=['DELETE', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def delete_meeting(meeting_id):
+    """Admin delete any meeting"""
+    if request.method == 'OPTIONS':
+        return '', 200
+        
+    try:
+        meeting = Meeting.query.get(meeting_id)
+        
+        if not meeting:
+            return jsonify({'error': 'Meeting not found'}), 404
+        
+        meeting_title = meeting.title
+        db.session.delete(meeting)
+        db.session.commit()
+        
+        print(f"✅ Admin deleted meeting: ID {meeting_id}")
+        
+        return jsonify({
+            'message': f'Meeting "{meeting_title}" deleted successfully'
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error deleting meeting: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@bp.route('/meetings/cleanup', methods=['POST', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def cleanup_old_meetings():
+    """Bulk delete old completed/cancelled meetings"""
+    if request.method == 'OPTIONS':
+        return '', 200
+        
+    try:
+        data = request.get_json() or {}
+        days_old = data.get('days_old', 90)  # Default 90 days
+        
+        # Calculate cutoff date
+        cutoff_date = datetime.utcnow() - timedelta(days=days_old)
+        
+        # Delete completed or cancelled meetings older than cutoff
+        deleted = Meeting.query.filter(
+            Meeting.status.in_(['completed', 'cancelled', 'rejected']),
+            Meeting.scheduled_date < cutoff_date
+        ).delete(synchronize_session=False)
+        
+        db.session.commit()
+        
+        print(f"🧹 Cleaned up {deleted} old meetings (older than {days_old} days)")
+        
+        return jsonify({
+            'message': f'Successfully deleted {deleted} old meetings',
+            'deleted_count': deleted
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error cleaning up meetings: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/travel-grants', methods=['GET'])
+@jwt_required()
+def get_all_travel_grants():
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(current_user_id)
+        
+        if not user or user.role != 'admin':
+            return jsonify({'error': 'Unauthorized'}), 403
+        
+        grants = TravelGrant.query.order_by(TravelGrant.created_at.desc()).all()
+        
+        return jsonify({
+            'grants': [g.to_dict(include_scholar=True) for g in grants],
+            'stats': {
+                'total': len(grants),
+                'pending': len([g for g in grants if g.status == 'pending']),
+                'approved': len([g for g in grants if g.status == 'approved']),
+                'rejected': len([g for g in grants if g.status == 'rejected'])
+            }
+        }), 200
+    except Exception as e:
+        print(f"❌ Get grants error: {str(e)}")
         return jsonify({'error': str(e)}), 500

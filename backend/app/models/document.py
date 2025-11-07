@@ -6,18 +6,59 @@ class StudentDocument(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     scholar_id = db.Column(db.Integer, db.ForeignKey('scholars.id'), nullable=False)
-    document_type = db.Column(db.Enum('bonafide', 'transcript', 'address_proof', name='document_types'), nullable=False)
-    file_path = db.Column(db.String(255))
-    requested_at = db.Column(db.DateTime, default=datetime.utcnow)
-    status = db.Column(db.String(20), default='requested')
+    document_name = db.Column(db.String(200), nullable=False)
+    document_type = db.Column(db.String(100), nullable=False)
+    file_path = db.Column(db.String(500), nullable=False)
+    upload_date = db.Column(db.DateTime, default=datetime.utcnow)
+    verified = db.Column(db.Boolean, default=False)
+    verified_by = db.Column(db.Integer, db.ForeignKey('users.id'))
+    verified_date = db.Column(db.DateTime)
+    remarks = db.Column(db.Text)
+    
+    # Relationships - removed the conflicting backref
+    verifier = db.relationship('User', foreign_keys=[verified_by])
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'scholar_id': self.scholar_id,
+            'document_name': self.document_name,
+            'document_type': self.document_type,
+            'file_path': self.file_path,
+            'upload_date': self.upload_date.isoformat(),
+            'verified': self.verified,
+            'verified_by': self.verified_by,
+            'verified_date': self.verified_date.isoformat() if self.verified_date else None,
+            'remarks': self.remarks
+        }
+
+
+class DocumentRequest(db.Model):
+    __tablename__ = 'document_requests'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    scholar_id = db.Column(db.Integer, db.ForeignKey('scholars.id'), nullable=False)
+    document_type = db.Column(db.String(100), nullable=False)
+    purpose = db.Column(db.Text)
+    status = db.Column(db.String(50), default='pending')  # pending, approved, rejected, issued
+    admin_remarks = db.Column(db.Text)
+    issued_date = db.Column(db.DateTime)
+    file_path = db.Column(db.String(500))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships - removed the conflicting backref
     
     def to_dict(self):
         return {
             'id': self.id,
             'scholar_id': self.scholar_id,
             'document_type': self.document_type,
+            'purpose': self.purpose,
+            'status': self.status,
+            'admin_remarks': self.admin_remarks,
+            'issued_date': self.issued_date.isoformat() if self.issued_date else None,
             'file_path': self.file_path,
-            'requested_at': self.requested_at.isoformat(),
-            'status': self.status
+            'created_at': self.created_at.isoformat(),
+            'updated_at': self.updated_at.isoformat()
         }

@@ -1,3 +1,4 @@
+import TravelGrants from './TravelGrants';
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
@@ -8,8 +9,9 @@ import {
   Upload, Eye, Download, Mail, Phone, BarChart3,
   Search, Plus, Edit, ChevronRight, Award, MapPin,
   Briefcase, Home, BookOpen, Send, CheckSquare, File,
-  Clock, CheckCircle, AlertCircle, TrendingUp, X, Menu, GraduationCap
+  Clock, CheckCircle, AlertCircle, TrendingUp, X, Menu, GraduationCap, Trash2
 } from 'lucide-react';
+import DocumentRequest from './DocumentRequest';
 
 // Dashboard Home Component
 function DashboardHome({ dashboardData }) {
@@ -647,10 +649,22 @@ function Submissions() {
     </div>
   );
 }
+
 // Meetings Component
 function Meetings() {
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showRequestModal, setShowRequestModal] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [selectedMeeting, setSelectedMeeting] = useState(null);
+  const [requestForm, setRequestForm] = useState({
+    meeting_type: 'regular',
+    title: '',
+    agenda: '',
+    scheduled_date: '',
+    duration: 60,
+    location: ''
+  });
 
   useEffect(() => {
     fetchMeetings();
@@ -669,6 +683,60 @@ function Meetings() {
     }
   };
 
+  const handleRequestMeeting = async (e) => {
+    e.preventDefault();
+    try {
+      await scholarService.requestMeeting(requestForm);
+      toast.success('Meeting request sent successfully!');
+      setShowRequestModal(false);
+      setRequestForm({
+        meeting_type: 'regular',
+        title: '',
+        agenda: '',
+        scheduled_date: '',
+        duration: 60,
+        location: ''
+      });
+      fetchMeetings(); // Refresh list
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Failed to request meeting');
+    }
+  };
+
+  const handleDeleteMeeting = async () => {
+    try {
+      await scholarService.deleteMeeting(selectedMeeting.id);
+      toast.success('Meeting deleted successfully');
+      setShowDeleteConfirm(false);
+      setSelectedMeeting(null);
+      fetchMeetings(); // Refresh list
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Failed to delete meeting');
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const badges = {
+      pending: 'bg-yellow-100 text-yellow-800',
+      approved: 'bg-green-100 text-green-800',
+      completed: 'bg-blue-100 text-blue-800',
+      rejected: 'bg-red-100 text-red-800',
+      cancelled: 'bg-gray-100 text-gray-800',
+      scheduled: 'bg-green-100 text-green-800' // Legacy status
+    };
+    const label = status === 'scheduled' ? 'approved' : status;
+    return (
+      <span className={`px-2 py-1 rounded-full text-xs font-medium ${badges[status] || badges.pending}`}>
+        {label.charAt(0).toUpperCase() + label.slice(1)}
+      </span>
+    );
+  };
+
+  const canDeleteMeeting = (meeting) => {
+    // Can delete if: pending, rejected, cancelled, or completed
+    return ['pending', 'rejected', 'cancelled', 'completed'].includes(meeting.status);
+  };
+
   if (loading) {
     return (
       <div className="text-center py-12">
@@ -679,20 +747,94 @@ function Meetings() {
   }
 
   const now = new Date();
-  const upcomingMeetings = meetings.filter(m => new Date(m.scheduled_date) >= now);
-  const pastMeetings = meetings.filter(m => new Date(m.scheduled_date) < now);
+  const pendingMeetings = meetings.filter(m => m.status === 'pending');
+  const upcomingMeetings = meetings.filter(m => 
+    (m.status === 'approved' || m.status === 'scheduled') && new Date(m.scheduled_date) >= now
+  );
+  const completedMeetings = meetings.filter(m => 
+    m.status === 'completed' || (m.status === 'approved' && new Date(m.scheduled_date) < now)
+  );
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">My Meetings</h2>
+      {/* Header with Request Button */}
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">My Meetings</h2>
+        <button
+          onClick={() => setShowRequestModal(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+        >
+          <Plus className="w-5 h-5" />
+          Request Meeting
+        </button>
+      </div>
+
+      {/* Pending Requests */}
+      {pendingMeetings.length > 0 && (
+        <div>
+          <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-yellow-600" />
+            Pending Requests ({pendingMeetings.length})
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {pendingMeetings.map((meeting) => (
+              <div key={meeting.id} className="card border-l-4 border-yellow-500">
+                <div className="flex justify-between items-start mb-3">
+                  <div>
+                    <h4 className="font-bold text-gray-900">{meeting.title}</h4>
+                    <p className="text-sm text-gray-600">{meeting.meeting_type === 'regular' ? 'Regular Meeting' : 'DC Meeting'}</p>
+                  </div>
+                  {getStatusBadge(meeting.status)}
+                </div>
+                
+                <p className="text-sm text-gray-600 mb-3">{meeting.agenda}</p>
+                
+                <div className="space-y-2 text-sm text-gray-600">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    <span>{new Date(meeting.scheduled_date).toLocaleDateString('en-US', { 
+                      weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' 
+                    })}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    <span>{meeting.duration || 60} minutes</span>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex justify-end">
+                  <button
+                    onClick={() => {
+                      setSelectedMeeting(meeting);
+                      setShowDeleteConfirm(true);
+                    }}
+                    className="text-sm text-red-600 hover:text-red-800"
+                  >
+                    Cancel Request
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Upcoming Meetings */}
       <div>
-        <h3 className="text-lg font-semibold mb-4">Upcoming Meetings</h3>
+        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+          <Calendar className="w-5 h-5 text-green-600" />
+          Upcoming Meetings ({upcomingMeetings.length})
+        </h3>
         {upcomingMeetings.length === 0 ? (
           <div className="card text-center py-8">
             <Calendar className="w-12 h-12 mx-auto text-gray-300 mb-3" />
             <p className="text-gray-500">No upcoming meetings</p>
+            <button
+              onClick={() => setShowRequestModal(true)}
+              className="mt-3 text-blue-600 hover:text-blue-800 text-sm font-medium"
+            >
+              Request your first meeting
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -700,18 +842,25 @@ function Meetings() {
               const meetingDate = new Date(meeting.scheduled_date);
               
               return (
-                <div key={meeting.id} className="card hover:shadow-lg transition-shadow">
-                  <div className="flex items-start gap-3 mb-3">
-                    <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                      <Calendar className="w-6 h-6 text-blue-600" />
+                <div key={meeting.id} className="card hover:shadow-lg transition-shadow border-l-4 border-green-500">
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                        <Calendar className="w-6 h-6 text-green-600" />
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-bold text-gray-900">{meeting.title || 'Meeting'}</h4>
+                        <p className="text-sm text-gray-600">
+                          {meeting.meeting_type === 'regular' ? 'Regular Meeting' : 'DC Meeting'}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex-1">
-                      <h4 className="font-bold text-gray-900">{meeting.title || 'Meeting'}</h4>
-                      <p className="text-sm text-gray-600">
-                        {meeting.meeting_type === 'regular' ? 'Regular Meeting' : 'DC Meeting'}
-                      </p>
-                    </div>
+                    {getStatusBadge(meeting.status)}
                   </div>
+
+                  {meeting.agenda && (
+                    <p className="text-sm text-gray-600 mb-3">{meeting.agenda}</p>
+                  )}
 
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2 text-gray-600">
@@ -737,31 +886,193 @@ function Meetings() {
         )}
       </div>
 
-      {/* Past Meetings */}
-      {pastMeetings.length > 0 && (
+      {/* Completed Meetings */}
+      {completedMeetings.length > 0 && (
         <div>
-          <h3 className="text-lg font-semibold mb-4">Past Meetings</h3>
+          <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <CheckCircle className="w-5 h-5 text-blue-600" />
+            Past Meetings ({completedMeetings.length})
+          </h3>
           <div className="space-y-3">
-            {pastMeetings.map((meeting) => {
+            {completedMeetings.map((meeting) => {
               const meetingDate = new Date(meeting.scheduled_date);
               
               return (
                 <div key={meeting.id} className="card opacity-75 hover:opacity-100 transition-opacity">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Calendar className="w-5 h-5 text-gray-400" />
-                      <div>
-                        <p className="font-medium text-gray-900">{meeting.title || 'Meeting'}</p>
+                  <div className="flex justify-between items-start">
+                    <div className="flex items-start gap-3 flex-1">
+                      <CheckCircle className="w-5 h-5 text-blue-600 mt-1" />
+                      <div className="flex-1">
+                        <h4 className="font-medium text-gray-900">{meeting.title || 'Meeting'}</h4>
                         <p className="text-sm text-gray-600">
                           {meetingDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {meeting.location && ` • ${meeting.location}`}
                         </p>
+                        {meeting.minutes && (
+                          <p className="text-sm text-gray-600 mt-2">{meeting.minutes}</p>
+                        )}
                       </div>
                     </div>
-                    <span className="text-xs text-gray-500">Completed</span>
+                    {canDeleteMeeting(meeting) && (
+                      <button
+                        onClick={() => {
+                          setSelectedMeeting(meeting);
+                          setShowDeleteConfirm(true);
+                        }}
+                        className="text-sm text-red-600 hover:text-red-800 ml-4"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Request Meeting Modal */}
+      {showRequestModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Request Meeting with Guide</h2>
+              <button onClick={() => setShowRequestModal(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRequestMeeting} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-2">Meeting Type *</label>
+                <select
+                  value={requestForm.meeting_type}
+                  onChange={(e) => setRequestForm({...requestForm, meeting_type: e.target.value})}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  <option value="regular">Regular Meeting</option>
+                  <option value="dc_meeting">DC Meeting</option>
+                  <option value="progress_review">Progress Review</option>
+                  <option value="thesis_discussion">Thesis Discussion</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Title *</label>
+                <input
+                  type="text"
+                  value={requestForm.title}
+                  onChange={(e) => setRequestForm({...requestForm, title: e.target.value})}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="e.g., Monthly Progress Discussion"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Agenda *</label>
+                <textarea
+                  value={requestForm.agenda}
+                  onChange={(e) => setRequestForm({...requestForm, agenda: e.target.value})}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                  rows="3"
+                  placeholder="What would you like to discuss?"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-2">Preferred Date & Time *</label>
+                  <input
+                    type="datetime-local"
+                    value={requestForm.scheduled_date}
+                    onChange={(e) => setRequestForm({...requestForm, scheduled_date: e.target.value})}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2">Duration (minutes) *</label>
+                  <input
+                    type="number"
+                    value={requestForm.duration}
+                    onChange={(e) => setRequestForm({...requestForm, duration: parseInt(e.target.value)})}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                    min="15"
+                    max="240"
+                    step="15"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Preferred Location (Optional)</label>
+                <input
+                  type="text"
+                  value={requestForm.location}
+                  onChange={(e) => setRequestForm({...requestForm, location: e.target.value})}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="e.g., Guide's Office, Online (Zoom)"
+                />
+              </div>
+
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <p className="text-sm text-blue-800">
+                  <strong>Note:</strong> Your guide will receive this request and can approve, reschedule, or decline it.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowRequestModal(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  Send Request
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-md w-full p-6">
+            <h2 className="text-xl font-bold mb-4">Confirm Delete</h2>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete the meeting <strong>"{selectedMeeting?.title}"</strong>?
+              {selectedMeeting?.status === 'pending' && ' This will cancel your meeting request.'}
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setSelectedMeeting(null);
+                }}
+                className="px-4 py-2 border rounded-lg hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteMeeting}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -770,16 +1081,16 @@ function Meetings() {
 }
 
 // Placeholder components for other tabs
-function TravelGrants() {
-  return (
-    <div className="card text-center py-12">
-      <Briefcase className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-      <h3 className="text-xl font-semibold text-gray-900 mb-2">Travel Grants</h3>
-      <p className="text-gray-600 mb-4">Apply for national or international travel grants</p>
-      <button className="btn-primary">Apply for Grant</button>
-    </div>
-  );
-}
+// function TravelGrants() {
+//   return (
+//     <div className="card text-center py-12">
+//       <Briefcase className="w-16 h-16 mx-auto text-gray-300 mb-4" />
+//       <h3 className="text-xl font-semibold text-gray-900 mb-2">Travel Grants</h3>
+//       <p className="text-gray-600 mb-4">Apply for national or international travel grants</p>
+//       <button className="btn-primary">Apply for Grant</button>
+//     </div>
+//   );
+// }
 
 // Replace the LeaveApplication component in your Scholar Dashboard.jsx with this complete version
 
@@ -1153,17 +1464,6 @@ function LeaveApplication() {
   );
 }
 
-function DocumentRequests() {
-  return (
-    <div className="card text-center py-12">
-      <File className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-      <h3 className="text-xl font-semibold text-gray-900 mb-2">Document Requests</h3>
-      <p className="text-gray-600 mb-4">Request bonafide certificates, transcripts, and more</p>
-      <button className="btn-primary">Request Document</button>
-    </div>
-  );
-}
-
 // Main Scholar Dashboard Component
 export default function ScholarDashboard() {
   const [dashboardData, setDashboardData] = useState(null);
@@ -1288,7 +1588,7 @@ export default function ScholarDashboard() {
             <Route path="/meetings" element={<Meetings />} />
             <Route path="/travel" element={<TravelGrants />} />
             <Route path="/leave" element={<LeaveApplication />} />
-            <Route path="/documents" element={<DocumentRequests />} />
+            <Route path="/documents" element={<DocumentRequest />} />
           </Routes>
         </main>
       </div>

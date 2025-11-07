@@ -19,10 +19,15 @@ class Scholar(db.Model):
     guide = db.relationship('Guide', foreign_keys=[guide_id], backref='guided_scholars')
     ta_supervisor = db.relationship('Guide', foreign_keys=[ta_supervisor_id], backref='ta_scholars')
     committees = db.relationship('Committee', backref='scholar', cascade='all, delete-orphan')
-    meetings = db.relationship('Meeting', backref='scholar', cascade='all, delete-orphan')
+    meetings = db.relationship(
+    'Meeting',
+    back_populates='scholar',
+    lazy='dynamic',
+    cascade='all, delete-orphan'
+    )
     progress_reports = db.relationship('ProgressReport', backref='scholar', cascade='all, delete-orphan')
     exams = db.relationship('Exam', backref='scholar', cascade='all, delete-orphan')
-    travel_grants = db.relationship('TravelGrant', backref='scholar', cascade='all, delete-orphan')
+    travel_grants = db.relationship('TravelGrant', back_populates='scholar', cascade='all, delete-orphan')
     thesis_submissions = db.relationship('ThesisSubmission', backref='scholar', cascade='all, delete-orphan')
     leave_applications = db.relationship('LeaveApplication', backref='scholar', cascade='all, delete-orphan')
     documents = db.relationship('StudentDocument', backref='scholar', cascade='all, delete-orphan')
