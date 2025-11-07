@@ -1727,7 +1727,6 @@ def update_scholar(scholar_id):
         print(f"❌ Error updating scholar: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-
 @bp.route('/scholars/<int:scholar_id>', methods=['DELETE', 'OPTIONS'])
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
 @jwt_required()
@@ -1742,7 +1741,7 @@ def delete_scholar(scholar_id):
         user = User.query.get(scholar.user_id)
         
         # Deactivate instead of delete
-        user.is_active = False
+        user.is_active = False  # ✅ This line is critical
         scholar.status = 'inactive'
         
         db.session.commit()
@@ -1754,7 +1753,44 @@ def delete_scholar(scholar_id):
         print(f"❌ Error deleting scholar: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-
+@bp.route('/scholars/<int:scholar_id>/toggle-status', methods=['PUT', 'OPTIONS'])
+@cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
+@jwt_required()
+@role_required(['admin'])
+def toggle_scholar_status(scholar_id):
+    """Toggle scholar active/inactive status"""
+    try:
+        scholar = Scholar.query.get(scholar_id)
+        if not scholar:
+            return jsonify({'error': 'Scholar not found'}), 404
+        
+        user = User.query.get(scholar.user_id)
+        if not user:
+            return jsonify({'error': 'User not found'}), 404
+        
+        # Toggle BOTH user.is_active AND scholar.status
+        user.is_active = not user.is_active
+        scholar.status = 'active' if user.is_active else 'inactive'  # ✅ This line is critical
+        
+        db.session.commit()
+        
+        status_text = 'activated' if user.is_active else 'deactivated'
+        print(f"✅ Scholar {scholar_id} {status_text} - is_active: {user.is_active}, status: {scholar.status}")
+        
+        # ✅ Return the updated scholar data
+        return jsonify({
+            'message': f'Scholar {status_text} successfully',
+            'is_active': user.is_active,
+            'status': scholar.status,  # ✅ Add this
+            'scholar_id': scholar_id
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error toggling scholar status: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
 @bp.route('/scholars/create', methods=['POST', 'OPTIONS'])
 @cross_origin(origins=['http://localhost:5173'], supports_credentials=True)
 @jwt_required()

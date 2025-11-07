@@ -7,7 +7,7 @@ import {
   GraduationCap, Users, FileText, Calendar, Bell, LogOut, Menu, X,
   TrendingUp, Clock, CheckCircle, AlertCircle, BarChart3, Settings as SettingsIcon,
   Shield, Download, Search, Filter, Plus, Edit, Trash2, UserPlus,
-  UserCheck, Eye, Mail, Phone, Award, BookOpen, Activity, MapPin, Briefcase
+  UserCheck, Eye, Mail, Phone, Award, BookOpen, Activity, MapPin, Briefcase, XCircle
 } from 'lucide-react';
 import Settings from './Settings';
 import DocumentRequests from './DocumentRequests';
@@ -328,7 +328,7 @@ function ScholarsManagement() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showAssignGuideModal, setShowAssignGuideModal] = useState(false);
   
   // Selected scholar
@@ -425,9 +425,36 @@ function ScholarsManagement() {
     setShowEditModal(true);
   };
 
-  const handleDelete = (scholar) => {
-    setSelectedScholar(scholar);
-    setShowDeleteConfirm(true);
+  const handleToggleStatus = async (scholar) => {
+    console.log('🔴 FUNCTION CALLED!', scholar);
+    console.log('🔴 adminService object:', adminService);
+    console.log('🔴 toggleScholarStatus exists?', adminService.toggleScholarStatus);
+    
+    const action = scholar.status === 'active' ? 'deactivate' : 'activate';
+    const confirmed = window.confirm(`Are you sure you want to ${action} ${scholar.name}?`);
+    
+    if (!confirmed) {
+      console.log('🔴 User cancelled');
+      return;
+    }
+    
+    console.log('🔴 User confirmed, calling API...');
+    
+    try {
+      setLoading(true);
+      console.log('🔴 Calling toggleScholarStatus with ID:', scholar.id);
+      
+      const result = await adminService.toggleScholarStatus(scholar.id);
+      
+      console.log('🔴 API SUCCESS:', result);
+      toast.success(`Scholar ${action}d successfully!`);
+      await fetchScholars();
+    } catch (error) {
+      console.error('🔴 API ERROR:', error);
+      toast.error(`Failed to ${action} scholar`);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleAssignGuide = async (scholar) => {
@@ -481,22 +508,6 @@ function ScholarsManagement() {
     } catch (error) {
       console.error('Error updating scholar:', error);
       toast.error('Failed to update scholar');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const confirmDelete = async () => {
-    try {
-      setLoading(true);
-      await adminService.deleteScholar(selectedScholar.id);
-      toast.success('Scholar deactivated successfully!');
-      await fetchScholars();
-      setShowDeleteConfirm(false);
-      setSelectedScholar(null);
-    } catch (error) {
-      console.error('Error deleting scholar:', error);
-      toast.error('Failed to deactivate scholar');
     } finally {
       setLoading(false);
     }
@@ -684,11 +695,19 @@ function ScholarsManagement() {
                           <Edit className="w-4 h-4 text-gray-600" />
                         </button>
                         <button 
-                          onClick={() => handleDelete(scholar)}
-                          className="p-2 hover:bg-red-50 rounded" 
-                          title="Delete"
+                          onClick={() => handleToggleStatus(scholar)}
+                          className={`p-2 rounded transition-colors ${
+                            scholar.status === 'active' 
+                              ? 'hover:bg-red-50' 
+                              : 'hover:bg-green-50'
+                          }`}
+                          title={scholar.status === 'active' ? 'Deactivate Scholar' : 'Activate Scholar'}
                         >
-                          <Trash2 className="w-4 h-4 text-red-600" />
+                          {scholar.status === 'active' ? (
+                            <XCircle className="w-4 h-4 text-red-600" />
+                          ) : (
+                            <CheckCircle className="w-4 h-4 text-green-600" />
+                          )}
                         </button>
                       </div>
                     </td>
@@ -1051,37 +1070,6 @@ function ScholarsManagement() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <h2 className="text-xl font-bold mb-4 text-red-600">Confirm Deactivation</h2>
-            <p className="text-gray-600 mb-6">
-              Are you sure you want to deactivate <strong>{selectedScholar?.name}</strong>? 
-              This will prevent them from logging in.
-            </p>
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => {
-                  setShowDeleteConfirm(false);
-                  setSelectedScholar(null);
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDelete}
-                disabled={loading}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
-              >
-                {loading ? 'Deactivating...' : 'Deactivate Scholar'}
-              </button>
-            </div>
           </div>
         </div>
       )}

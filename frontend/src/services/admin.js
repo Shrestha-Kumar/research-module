@@ -6,6 +6,11 @@ export const adminService = {
     return response.data;
   },
 
+  toggleScholarStatus: async (scholarId) => {
+    const response = await api.put(`/admin/scholars/${scholarId}/toggle-status`);
+    return response.data;
+  },
+
   assignGuide: async (data) => {
     const response = await api.post('/admin/assign-guide', data);
     return response.data;
